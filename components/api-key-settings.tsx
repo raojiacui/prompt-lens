@@ -66,6 +66,16 @@ export function ApiKeySettings() {
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
           <CardDescription className="leading-6">{t(provider === "infistar" ? "infistarDesc" : "kieDesc")}</CardDescription>
+          {provider === "infistar" && (
+            <div className="space-y-2 text-sm leading-6 text-[var(--color-text-secondary)]">
+              <p>{t("infistarCoding")}</p>
+              <p>{t("infistarPricing")}</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <a href="https://doc.infistar.cc/client-integrations/claude-code" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarClaudeTutorial")}<ArrowUpRight size={15} /></a>
+                <a href="https://doc.infistar.cc/client-integrations/codex" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarCodexTutorial")}<ArrowUpRight size={15} /></a>
+              </div>
+            </div>
+          )}
           <a href={provider === "infistar" ? INFISTAR_REGISTRATION_URL : KIE_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-[var(--color-accent-orange)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t(provider === "infistar" ? "infistarRegister" : "kieRegister")}<ArrowUpRight size={15} /></a>
         </CardHeader>
         <CardContent className="space-y-4">
