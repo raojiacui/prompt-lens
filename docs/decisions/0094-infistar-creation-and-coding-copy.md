@@ -16,3 +16,8 @@
 ## 验证
 
 已核对 https://doc.infistar.cc/client-integrations/claude-code 和 https://doc.infistar.cc/client-integrations/codex 的配置说明，以及 https://infistar.cc/ 的公开定价宣传。通过本地中英文、桌面与手机浏览器回归核对卡片展示与原有操作，截图使用隔离测试数据。
+
+## 主站发布
+
+2026-11-30 用户明确要求直接推送主站，保留邮件文案。以主站 origin/prompt-lens-V2 的 79ce97f 为基线，仅拣选两笔文案提交；静态检查、双语 JSON 与差异检查通过，沿用此前中英文桌面及手机的浏览器回归结果。通过 Git 推送 prompt-lens-V2 触发生产项目自动部署，发布后核对远端提交、Git 部署来源和主站域名。
+
