@@ -54,11 +54,11 @@ PromptLens V2 是一个 AI 视频创作工作流工具，将参考视频或图�
       <a href="https://www.infistar.cc/register?aff=PROMPTLENS&amp;ref_source=link"><img src="public/partners/infistar-brand-dark.png" alt="无限星河 Infistar" width="260" /></a>
     </td>
     <td>
-      <a href="https://www.infistar.cc/register?aff=PROMPTLENS&amp;ref_source=link"><strong>无限星河 Infistar</strong></a>，一个 Key 兼顾视频创作与 AI 编程，覆盖 Claude、GPT、Gemini、Grok、DeepSeek 等模型系列。<br />
-      在 PromptLens 中分析参考素材、反推与改写提示词，再生成自己的视频；同一个 Infistar 账户的额度还可用于 Claude Code、Codex 等编程工具，写代码、改项目，创作与开发共用一份模型预算。<br />
-      平台标示部分模型低至官方价 0.1 折，具体价格与可用模型以平台实时信息及 Key 权限为准。<br />
+      <a href="https://www.infistar.cc/register?aff=PROMPTLENS&amp;ref_source=link">Infistar 无限星河AI</a> | Claude、GPT、Gemini、Grok、DeepSeek 等全家桶，一个 Key，官方价的零头<br />
+      💥 低至官方 0.1 折，省 99%：同样的模型，只花官方价的零头<br />
+      🎯 一个 Key 搞定视频分析和提示词反推，也能接入 Claude Code、Codex 等编程工具，一份额度两边用<br />
+      🎁 PromptLens 用户专属：通过专属链接注册直接送 ¥5<br />
       配置教程：<a href="https://doc.infistar.cc/client-integrations/claude-code">Claude Code</a> · <a href="https://doc.infistar.cc/client-integrations/codex">Codex</a><br />
-      <strong>通过 PromptLens 专属链接注册，可领取人民币 5 元 API 体验额度。</strong><br />
       <a href="https://www.infistar.cc/register?aff=PROMPTLENS&amp;ref_source=link">使用专属链接注册并领取体验额度 →</a>
     </td>
   </tr>

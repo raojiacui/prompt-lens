@@ -65,11 +65,13 @@ export function ApiKeySettings() {
             <div className="flex flex-wrap items-center gap-3"><Image src={provider === "infistar" ? "/partners/infistar-logo.jpg" : "/partners/kie-logo.png"} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
-          <CardDescription className="leading-6">{t(provider === "infistar" ? "infistarDesc" : "kieDesc")}</CardDescription>
+          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}</CardDescription>}
           {provider === "infistar" && (
-            <div className="space-y-2 text-sm leading-6 text-[var(--color-text-secondary)]">
-              <p>{t("infistarCoding")}</p>
+            <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
+              <p><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-[var(--color-accent-orange)] hover:underline">{t("infistarBrand")}</a>{t("infistarDesc")}</p>
               <p>{t("infistarPricing")}</p>
+              <p>{t("infistarCoding")}</p>
+              <p>{t("infistarGift")}</p>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
                 <a href="https://doc.infistar.cc/client-integrations/claude-code" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarClaudeTutorial")}<ArrowUpRight size={15} /></a>
                 <a href="https://doc.infistar.cc/client-integrations/codex" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarCodexTutorial")}<ArrowUpRight size={15} /></a>

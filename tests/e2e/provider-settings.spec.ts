@@ -82,7 +82,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     const recommended = page.getByText(zh ? "推荐" : "Recommended", { exact: true });
     await expect(recommended).toHaveCount(1);
     await expect(recommended.locator("..").getByRole("heading", { name: "无限星河 Infistar" })).toBeVisible();
-    await expect(page.locator(`a[href="${registration}"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="${registration}"]`)).toHaveCount(2);
     await expect(page.locator(`a[href="${kieRegistration}"]`)).toHaveText(zh ? "专属注册 · 领取 80 积分体验额度" : "Register via PromptLens · Claim 80 trial credits");
     await expect(page.locator(`a[href="${verification}"]`)).toHaveAttribute("target", "_blank");
     await page.getByPlaceholder(zh ? "输入 Infistar API Key" : "Enter your Infistar API key").fill("sk-fake-test-key-not-real-1234");
