@@ -58,6 +58,14 @@ for (const width of [1440, 390]) {
     await expect(banner.getByText(/200\+ genuine models/)).toBeVisible();
     await expect(banner.getByRole("link", { name: /Infistar/ })).toHaveAttribute("href", registration);
     expect(await banner.innerText()).not.toMatch(/\p{Script=Han}/u);
+    if (width === 1440) {
+      const marks = await banner.locator('img').evaluateAll(images => images.map(img => {
+        const bounds = img.getBoundingClientRect();
+        return bounds.y + bounds.height / 2;
+      }));
+      expect(marks).toHaveLength(3);
+      expect(Math.max(...marks) - Math.min(...marks)).toBeLessThanOrEqual(2);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `tmp/infistar/english-announcement-${width}.png` });
   });
