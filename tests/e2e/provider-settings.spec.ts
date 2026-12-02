@@ -65,6 +65,9 @@ for (const width of [1440, 390]) {
       }));
       expect(marks).toHaveLength(3);
       expect(Math.max(...marks) - Math.min(...marks)).toBeLessThanOrEqual(2);
+      for (const link of await banner.getByRole("link").all()) {
+        expect((await link.boundingBox())!.height).toBeLessThanOrEqual(22);
+      }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `tmp/infistar/english-announcement-${width}.png` });
