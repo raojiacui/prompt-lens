@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Check, KeyRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ type ApiKey = { id: string; provider: UserProvider; isActive: boolean; apiKey: s
 type Notice = { type: "success" | "error"; text: string };
 
 export function ApiKeySettings() {
+  const locale = useLocale();
   const t = useTranslations("settings");
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -57,7 +58,7 @@ export function ApiKeySettings() {
     {USER_PROVIDERS.map(provider => {
       const saved = keys.filter(key => key.provider === provider);
       const key = saved[0]; const current = preferred === provider;
-      const name = provider === "infistar" ? "无限星河 Infistar" : "KIE";
+      const name = provider === "infistar" ? (locale === "en" ? "Infistar" : "无限星河 Infistar") : "KIE";
       const notice = notices[provider];
       return <Card key={provider} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
         <CardHeader className="gap-3">
@@ -70,6 +71,12 @@ export function ApiKeySettings() {
             <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
               <p><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-[var(--color-accent-orange)] hover:underline">{t("infistarBrand")}</a>{t("infistarDesc")}</p>
               <p>{t("infistarPricing")}</p>
+              {locale === "en" && <>
+                <p>{t("infistarUpstreams")}</p>
+                <p>{t("infistarRoutes")}</p>
+                <p>{t("infistarModels")}</p>
+                <p>{t("infistarOss")}</p>
+              </>}
               <p>{t("infistarCoding")}</p>
               <p>{t("infistarGift")}</p>
               <div className="flex flex-wrap gap-x-5 gap-y-2">
