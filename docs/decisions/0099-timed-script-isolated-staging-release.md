@@ -1,7 +1,7 @@
 # ADR 0099：从现有测试基线独立发布完整脚本提示词改进
 
 - 日期：2026-12-05
-- 状态：独立候选本地验证完成，准备通过 Git 推送测试分支；线上结果在取得证据后补记。
+- 状态：已推送 staging/v2，Git 自动部署 READY，固定测试域名及匿名保护已核对；真实业务与模型效果待验收。
 - 关联：ADR 0097、0098。
 
 ## 背景
@@ -29,3 +29,12 @@
 - Chromium 对实际候选的生产构建共 17 项通过：中英文、1440px/390px、复制导出、精炼候选与原稿保留、断网恢复与修订冲突、保存期间继续编辑、长视频预览、未知请求恢复及缺少 Key/超长时间轴拦截。界面与长视频请求使用隔离夹具，未调用真实供应商或写线上数据。
 - 推送前正式域名为 dpl_BTtqUUUTPLLFax6WT1vg3j4s1UzK，来源 prompt-lens-V2 / 7d22e38460b41fff2ed3885304d3b18f400998c2；测试域名为 dpl_BjsLN8GiZpBaQS3BXbYLtcfNyT2X，来源 staging/v2 / 32f4e7d873cf644dc82770fb6f47ab10ec419129。
 - 推送后须实读远端 SHA、Git 来源部署 SHA、测试固定域名指向、READY 状态及匿名保护，并确认正式域名部署 ID 和正式分支 SHA 未变。
+
+## 测试发布结果
+
+- GitHub staging/v2 实读为 695ee7703109f26cd703627617fee15d3051acc5，正常快进推送，无强制更新；正式分支仍为 7d22e38460b41fff2ed3885304d3b18f400998c2。
+- 测试部署 dpl_HYqDD9QDxarNzTLTA9vkGEWQ6F2k 已 READY，source=git、ref=staging/v2、SHA 与远端完全一致，项目 ID/name 均为约定测试项目。固定域名 prompt-lens-v2-test.vercel.app 已指向新部署，无 aliasError。
+- 通过项目既有本地代理只读检查：/login 返回 200，匿名 /dashboard?tab=analyze 返回 307 到登录并保留 next，匿名 /api/workflow/projects 返回 401。直接连接测试域名失败，不把该网络失败误记为应用错误或取消匿名保护。
+- 发布后正式域名 prompt-lens.cc.cd 仍为 dpl_BTtqUUUTPLLFax6WT1vg3j4s1UzK，与推送前完全相同，正式 Git 来源也未变。
+- 本轮没有修改 Vercel 配置、环境变量、数据库、Worker、存储 CORS 或回调，没有真实模型、支付和邮件请求。隔离本地生产预览已停止。
+- 本段证据仅本地提交，不为同步上线记录再推送触发第二次构建。线上登录后的实际精炼、候选效果及供应商真实生成依旧未标记验收通过。
