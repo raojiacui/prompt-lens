@@ -12,7 +12,7 @@ import type { SceneAudioContext } from "@/lib/workflow/transcription";
 import { buildRecreationPrompt } from "./recreation-prompt";
 import { taskErrorDetails } from "@/lib/billing/task-diagnostics";
 import { REWRITE_BUDGET_MS, SceneRewriteError, type RewriteStage } from "./rewrite-execution";
-import { OBSERVED_STYLE_GUIDANCE } from "./prompt-guidance";
+import { OBSERVED_STYLE_GUIDANCE, TIMED_SHOT_GUIDANCE } from "./prompt-guidance";
 
 export interface SceneBlueprintDraft {
   story: Record<string, unknown>;
@@ -113,6 +113,15 @@ function looksMostlyEnglish(value: string) {
   const chinese = (value.match(/[\u4e00-\u9fff]/g) || []).length;
   return letters > 80 && letters > chinese * 4;
 }
+
+function fullScriptPromptMetadata(raw: Record<string, unknown>, generationPrompt: string, language?: "zh" | "en") {
+  const prompt = text(raw.fullScriptPrompt);
+  // Optional for older provider responses. Never cut a paragraph to meet a limit.
+  if (!prompt || prompt.length > 6000 || outputLanguage(language) === "zh" && looksMostlyEnglish(prompt)) return {};
+  return { fullScriptPrompt: prompt.replace(/\s+/gu, " "), fullScriptPromptSource: generationPrompt };
+}
+
+const FULL_SCRIPT_ANALYSIS_GUIDANCE = `Also return fullScriptPrompt as a separate concise generation paragraph for this scene, synthesizing the same evidence as the detailed analysis. Keep generationPrompt detailed. ${TIMED_SHOT_GUIDANCE}`;
 
 function composeChineseGenerationPrompt(raw: Record<string, unknown>, fallback: SceneBlueprintDraft) {
   const visual = { ...fallback.visual, ...safeObject(raw.visual) };
@@ -291,6 +300,7 @@ function normalizeBlueprint(raw: Record<string, unknown>, fallback: SceneBluepri
   const generationPrompt = outputLanguage(language) === "zh" && looksMostlyEnglish(rawGenerationPrompt)
     ? composeChineseGenerationPrompt({ ...raw, story }, fallback)
     : rawGenerationPrompt;
+  const completePrompt = buildRecreationPrompt({ ...raw, metadata: undefined, generationPrompt, visual: { ...fallback.visual, ...safeObject(raw.visual) } });
 
   return {
     story: { ...fallback.story, ...story },
@@ -300,8 +310,9 @@ function normalizeBlueprint(raw: Record<string, unknown>, fallback: SceneBluepri
     subtitle: safeArray(raw.subtitle).length ? safeArray(raw.subtitle) : fallback.subtitle,
     audio: { ...fallback.audio, ...safeObject(raw.audio) },
     transition: { ...fallback.transition, ...safeObject(raw.transition) },
-    generationPrompt: buildRecreationPrompt({ ...raw, metadata: undefined, generationPrompt, visual: { ...fallback.visual, ...safeObject(raw.visual) } }),
-    metadata: { ...safeObject(raw.metadata), analysisProvider: provider, analyzedAt: new Date().toISOString(), recreationPromptVersion: 1, characterGroundingVersion: 1 },
+    generationPrompt: completePrompt,
+    metadata: { ...safeObject(raw.metadata), fullScriptPrompt: undefined, fullScriptPromptSource: undefined,
+      ...fullScriptPromptMetadata(raw, completePrompt, language), analysisProvider: provider, analyzedAt: new Date().toISOString(), recreationPromptVersion: 1, characterGroundingVersion: 1 },
   };
 }
 
@@ -321,6 +332,7 @@ export async function analyzeSceneBlueprint(params: {
       system: [
         "You are a reference-video analyst and script breakdown specialist. Return strict JSON only.",
         OBSERVED_STYLE_GUIDANCE,
+        FULL_SCRIPT_ANALYSIS_GUIDANCE,
         "Analyze one extracted reference-video scene as a babysitter-level video script breakdown for near 1:1 text-to-video recreation.",
         "Primary goal: produce a visual-first recreation prompt. The prompt should let a text-to-video model reproduce the scene mostly from text alone. Audio and editing are secondary notes, not the center of the output.",
         "Be concrete and exhaustive about the visible image: objects, characters, wardrobe, expressions, pose, props, background layers, action order, camera language, lighting, color, composition, style, texture, and motion continuity.",
@@ -379,6 +391,7 @@ export async function analyzeImageBlueprint(params: {
       system: [
         "You are a reference-image analyst. Return strict JSON only.",
         OBSERVED_STYLE_GUIDANCE,
+        FULL_SCRIPT_ANALYSIS_GUIDANCE,
         "Analyze a single static reference image as a babysitter-level visual breakdown for near 1:1 text-to-image/video recreation.",
         "Primary goal: produce a visual-first recreation prompt. The prompt should let a generative model reproduce the image mostly from text alone.",
         "Be concrete and exhaustive about the visible image: objects, characters, wardrobe, expressions, pose, props, background layers, camera language, lighting, color, composition, style, texture, and any motion implied by the still frame.",
@@ -482,6 +495,7 @@ export async function rewriteSceneBlueprint(params: SceneRewriteInput): Promise<
   const system = [
     "You are a creative video screenwriter writing a NEW standalone text-to-video prompt from an existing scene and the user's creative direction. Return strict JSON.",
     OBSERVED_STYLE_GUIDANCE,
+    FULL_SCRIPT_ANALYSIS_GUIDANCE,
     "Interpret the user's intent semantically, including related changes to wardrobe, appearance, actions, props, pronouns and motion. Preserve unrelated setting, composition, lighting and camera choices unless the request changes them.",
     "Example: replacing a woman in hanfu with a man in a suit requires a suited male character, appropriate trousers/shoes and garment motion; remove the former skirt, ribbons and flowing hanfu sleeves. Merely replacing woman with man is incorrect.",
     "Apply replacements only to the intended subject, respecting negations, multiple characters and reverse replacements. Do not perform global word substitution.",
@@ -508,6 +522,7 @@ export async function rewriteSceneBlueprint(params: SceneRewriteInput): Promise<
         JSON.stringify({ source: JSON.parse(context), candidate: draft }),
       ) : null;
       if (complete && review?.json.accepted === true && Array.isArray(review.json.issues) && review.json.issues.length === 0) {
+        const generationPrompt = buildRecreationPrompt({ ...draft, metadata: undefined, generationPrompt: text(draft.generationPrompt), visual: safeObject(draft.visual) });
         return {
           story: safeObject(draft.story),
           visual: safeObject(draft.visual),
@@ -516,8 +531,9 @@ export async function rewriteSceneBlueprint(params: SceneRewriteInput): Promise<
           subtitle: safeArray(draft.subtitle),
           audio: safeObject(draft.audio),
           transition: safeObject(draft.transition),
-          generationPrompt: buildRecreationPrompt({ ...draft, metadata: undefined, generationPrompt: text(draft.generationPrompt), visual: safeObject(draft.visual) }),
+          generationPrompt,
           metadata: {
+            ...fullScriptPromptMetadata(draft, generationPrompt, language),
             mediaType: params.scene.metadata?.mediaType,
             rewriteProvider: result.provider,
             rewriteInstruction: params.instruction,

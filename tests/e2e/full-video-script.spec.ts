@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHmac } from "node:crypto";
 import type { FullVideoScript, ScriptDocument } from "../../lib/workflow/full-video-script";
+import { exportFullVideoScript } from "../../lib/workflow/full-video-script";
 
 const projectId = "11111111-1111-4111-8111-111111111111";
 const versionId = "22222222-2222-4222-8222-222222222222";
@@ -17,11 +18,12 @@ test.beforeEach(async ({ context, baseURL }) => {
   const signature = createHmac("sha256", secret).update(JSON.stringify({ ...session, expiresAt })).digest("base64url");
   await context.addCookies([{ name: "better-auth.session_data", value: Buffer.from(JSON.stringify({ session, expiresAt, signature })).toString("base64url"), domain: hostname, path: "/" }]);
 });
-async function fixture(page: Page, locale: string) {
+async function fixture(page: Page, locale: string, timed = false) {
   const summary = locale === "zh" ? "白衣人物在湖面乘舟前行，远处山峦起伏。" : "A person in white crosses the lake in a boat beneath distant mountains.";
   let document: ScriptDocument = { revision: 1, savedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86400000).toISOString(), history: [], candidates: [], content: {
-    title: "Full script example", summary: Array(6).fill(summary).join("\n\n"), globalStyle: "Cinematic", characters: "A person in white", continuityNotes: "Existing AI analysis; verify inferred details.",
-    scenes: [{ id: firstId, sceneIndex: 1, startMs: 250, endMs: 2750, text: `${summary}\n${"Camera follows the boat. ".repeat(8)}` }, { id: secondId, sceneIndex: 2, startMs: 4120, endMs: 6990, text: "The camera reveals a distant palace." }],
+    ...(timed ? { format: "timed-prompts" as const } : {}),
+    title: "Full script example", summary: timed ? "" : Array(6).fill(summary).join("\n\n"), globalStyle: timed ? "" : "Cinematic", characters: timed ? "" : "A person in white", continuityNotes: timed ? "" : "Existing AI analysis; verify inferred details.",
+    scenes: [{ id: firstId, sceneIndex: 1, startMs: 250, endMs: 2750, text: timed ? (locale === "zh" ? "平视中景，镜头沿木舟侧面缓慢跟随，白衣人物右手轻划水面，涟漪向后散开。远山映在湖面，阴天柔光，自然纪实色彩，伴随轻微水声。" : "Eye-level medium shot tracking beside a wooden boat. A person in white trails their right hand through the water, leaving ripples behind. Distant hills reflect in the lake under soft overcast light, natural documentary colors and gentle water sounds.") : `${summary}\n${"Camera follows the boat. ".repeat(8)}` }, { id: secondId, sceneIndex: 2, startMs: 4120, endMs: 6990, text: timed && locale === "zh" ? "切至船后方远景，同一白衣人物抬起右手放回膝上，木舟继续向远处宫殿驶去。镜头缓慢拉远，延续阴天柔光、人物服装与水面声。" : "The camera reveals a distant palace." }],
   } };
   const calls = { reads: 0, saves: [] as Record<string, unknown>[], rewrites: [] as Record<string, unknown>[], conflict: false, offline: false, delaySaveMs: 0, unknownRewrite: false };
   await page.route("**/api/**", async route => {
@@ -40,6 +42,7 @@ async function fixture(page: Page, locale: string) {
       const input = route.request().postDataJSON(); calls.rewrites.push(input);
       if (calls.unknownRewrite) { calls.unknownRewrite = false; await route.fulfill({ status: 503, json: { final: false, error: "Unable to confirm; retrieve the same request" } }); return; }
       const content: FullVideoScript = { ...document.content, scenes: document.content.scenes.map(s => input.sceneIds.length && !input.sceneIds.includes(s.id) ? s : { ...s, text: "A snowy field with the same character and camera movement." }) };
+      if (!input.sceneIds.length) Object.assign(content, { format: "timed-prompts", summary: "", globalStyle: "", characters: "", continuityNotes: "" });
       const candidate = { requestId: input.requestId, fingerprint: "fixture", sourceRevision: input.revision, sceneIds: input.sceneIds, content };
       document.candidates.push(candidate); body = { candidate };
     } else if (path.endsWith("/script")) {
@@ -54,7 +57,7 @@ async function fixture(page: Page, locale: string) {
           history: [...document.history, old] };
         body = document;
       } else if (url.searchParams.has("format")) {
-        await route.fulfill({ contentType: "text/plain", headers: { "Content-Disposition": 'attachment; filename="script.txt"' }, body: JSON.stringify(document.content) }); return;
+        await route.fulfill({ contentType: "text/plain", headers: { "Content-Disposition": 'attachment; filename="script.txt"' }, body: exportFullVideoScript(document.content, "txt", projectId, versionId, document.revision) }); return;
       } else { calls.reads++; body = document; }
     }
     await route.fulfill({ json: body });
@@ -71,6 +74,30 @@ async function open(page: Page, locale: string) {
 }
 
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
+  test(`timed prompt copy, export and explicit refinement ${locale} ${width}`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await context.addCookies([{ name: "NEXT_LOCALE", value: locale, domain: "localhost", path: "/" }]);
+    await page.setViewportSize({ width, height: 1000 });
+    const calls = await fixture(page, locale, true);
+    const panel = await open(page, locale);
+    await expect(panel.getByLabel(locale === "zh" ? "整片解读" : "Video interpretation", { exact: true })).toHaveCount(0);
+    await panel.getByRole("button", { name: locale === "zh" ? "复制完整提示词" : "Copy full prompt", exact: true }).click();
+    await expect(panel.getByText(locale === "zh" ? "已复制" : "Copied", { exact: true })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain("00:00.250–00:02.750");
+    expect(copied).not.toContain("Cinematic");
+    expect(copied).not.toContain("Full script example");
+    await panel.getByRole("button", { name: locale === "zh" ? "导出完整脚本" : "Export full script", exact: true }).click();
+    const downloading = page.waitForEvent("download");
+    await panel.getByRole("button", { name: locale === "zh" ? "纯文本 (.txt)" : "Plain text (.txt)", exact: true }).click();
+    // The Windows clipboard converts LF to CRLF without changing prompt content.
+    expect((await readFile((await (await downloading).path())!, "utf8")).replace(/\r\n/g, "\n").trimEnd()).toBe(copied.replace(/\r\n/g, "\n"));
+    await panel.getByRole("button", { name: locale === "zh" ? "精炼为生成提示词" : "Refine into generation prompts", exact: true }).click();
+    await expect(panel.getByLabel(locale === "zh" ? "完整脚本 AI 改写要求" : "Full script AI rewrite instructions")).toHaveValue(locale === "zh" ? /景别与运镜/ : /cinematography/);
+    expect(calls.rewrites).toHaveLength(0);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: `test-results/timed-script-${locale}-${width}.png`, fullPage: true });
+  });
   test(`full script edit, AI confirmation and download ${locale} ${width}`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 1000 });
     await context.addCookies([{ name: "NEXT_LOCALE", value: locale, domain: "localhost", path: "/" }]);

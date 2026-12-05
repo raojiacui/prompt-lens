@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getModelById } from "@/lib/ai/model-registry";
 import { buildMarketGenerationPayload } from "@/lib/ai/generation-payload";
-import { scriptTime, type FullVideoScript } from "./full-video-script";
+import { fullVideoScriptPrompt, type FullVideoScript } from "./full-video-script";
 
 export const SCRIPT_VIDEO_MODEL = "bytedance/seedance-2-5";
 export const SCRIPT_VIDEO_PROMPT_LIMIT = 20480;
@@ -21,13 +21,7 @@ export function compileScriptVideo(content: FullVideoScript, settings: ScriptVid
   if (!content.scenes.length || content.scenes.some(s => !s.text.trim() || s.endMs <= s.startMs || /此镜头分析未完成，暂无可靠脚本|Analysis is incomplete; no reliable script/.test(s.text))) throw new Error("SCRIPT_VIDEO_INCOMPLETE");
   if (content.scenes.some((s, i) => i > 0 && s.startMs < content.scenes[i - 1].endMs)) throw new Error("SCRIPT_VIDEO_INVALID_TIMING");
   if (Math.max(...content.scenes.map(s => s.endMs)) > settings.duration * 1000) throw new Error("SCRIPT_VIDEO_TOO_LONG");
-  const prompt = editedPrompt?.trim() ?? [
-    `Create one complete ${settings.duration}-second video with the following ordered shots. Preserve the characters and visual style across shots. The timestamps describe the intended editing rhythm; exact cuts are a creative target.`,
-    `Title: ${content.title}`, `Story: ${content.summary}`, `Visual style: ${content.globalStyle}`,
-    `Characters and continuity: ${content.characters}`, `Continuity notes: ${content.continuityNotes}`,
-    ...content.scenes.map(s => `SHOT ${s.sceneIndex} | ${scriptTime(s.startMs)}–${scriptTime(s.endMs)}\n${s.text}`),
-    `Deliver a coherent finished video of ${settings.duration} seconds. ${settings.generateAudio ? "Generate synchronized audio consistent with the script." : "Generate without audio."}`,
-  ].join("\n\n");
+  const prompt = editedPrompt?.trim() ?? fullVideoScriptPrompt(content);
   if (!prompt.trim() || prompt.length > SCRIPT_VIDEO_PROMPT_LIMIT) throw new Error("SCRIPT_VIDEO_PROMPT_TOO_LONG");
   return { settings, prompt, payload: buildMarketGenerationPayload({ modelId: SCRIPT_VIDEO_MODEL, prompt, ...settings }),
     sourceTimeline: content.scenes.map(({ id, sceneIndex, startMs, endMs }) => ({ id, sceneIndex, startMs, endMs })) };

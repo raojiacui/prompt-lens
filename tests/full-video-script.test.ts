@@ -54,9 +54,9 @@ describe("Independent full video script with real isolated transactions", () => 
     expect(f.document.content.scenes.map(s => [s.startMs, s.endMs])).toEqual([[250, 2750], [4120, 6990]]);
     expect((await readFullVideoScript(userId, f.projectId, f.versionId, false)).content).toEqual(f.document.content);
     expect(requestProviderChat).not.toHaveBeenCalled();
-    const exported = exportFullVideoScript(f.document.content, "md", f.projectId, f.versionId, 1, true);
+    const exported = exportFullVideoScript(f.document.content, "md", f.projectId, f.versionId, 1);
     expect(exported).toContain("00:04.120–00:06.990");
-    expect(JSON.parse(exportFullVideoScript(f.document.content, "json", f.projectId, f.versionId, 1, true)).scenes).toHaveLength(2);
+    expect(JSON.parse(exportFullVideoScript(f.document.content, "json", f.projectId, f.versionId, 1)).scenes).toHaveLength(2);
   });
   it("isolates ownership, keeps source analysis unchanged and rejects stale writes and altered timing", async () => {
     const f = await fixture();
@@ -104,7 +104,7 @@ describe("Independent full video script with real isolated transactions", () => 
   });
   it("rejects stale candidate application and BYOK keeps platform allowance unchanged", async () => {
     const f = await fixture();
-    const modified = { ...f.document.content, summary: "新故事" };
+    const modified = { ...f.document.content, scenes: f.document.content.scenes.map(s => ({ ...s, text: "新故事：白衣人物沿岸前行。" })) };
     vi.mocked(requestProviderChat).mockResolvedValueOnce(JSON.stringify(modified)).mockResolvedValueOnce('{"accepted":true,"issues":[]}');
     const candidate = await proposeScriptRewrite({ userId, ...f, revision: 1, requestId: randomUUID(), instruction: "修改故事", sceneIds: [], language: "zh", payer: "byok", provider: "kie", apiKey: "user-key" });
     expect(await wallet()).toMatchObject({ rewrites: 0, credits: 0, heldRewrites: 0 });
@@ -116,5 +116,21 @@ describe("Independent full video script with real isolated transactions", () => 
     await client.exec("UPDATE projects SET created_at = now() - interval '8 days'; UPDATE project_versions SET created_at = now() - interval '8 days'; UPDATE scene_versions SET created_at = now() - interval '8 days';");
     expect((await expireProjectMedia()).expired).toBe(1);
     expect(await testDb.select().from(schema.projectVersions)).toHaveLength(0);
+  });
+  it("keeps an old report untouched until a reviewed whole-script refinement is explicitly applied, with undo", async () => {
+    const f = await fixture();
+    const legacy = { ...f.document, content: { ...f.document.content, format: undefined,
+      summary: "原稿解读", globalStyle: "手机随拍", characters: "蓝衣人物和白色杯子", continuityNotes: "右手始终拿杯" } };
+    await testDb.update(schema.projectVersions).set({ metadata: { fullVideoScript: legacy } }).where(eq(schema.projectVersions.id, f.versionId));
+    expect((await readFullVideoScript(userId, f.projectId, f.versionId, true)).content).toEqual(legacy.content);
+    const refined = { ...f.document.content, scenes: f.document.content.scenes.map(s => ({ ...s, text: "手持中景，蓝衣人物右手拿着白色杯子沿岸前行，自然日光，手机随拍。" })) };
+    vi.mocked(requestProviderChat).mockResolvedValueOnce(JSON.stringify(refined)).mockResolvedValueOnce('{"accepted":true,"issues":[]}');
+    const candidate = await proposeScriptRewrite({ userId, ...f, revision: 1, requestId: randomUUID(), instruction: "精炼为生成提示词", sceneIds: [], language: "zh", payer: "byok", provider: "kie", apiKey: "test" });
+    expect(JSON.stringify(vi.mocked(requestProviderChat).mock.calls[0][0].messages)).toContain("右手始终拿杯");
+    expect((await readFullVideoScript(userId, f.projectId, f.versionId, true)).content).toEqual(legacy.content);
+    const saved = await saveFullVideoScript({ userId, ...f, revision: 1, candidateId: candidate.requestId });
+    expect(saved.content).toEqual(refined);
+    expect(saved.content.scenes[0].text).toContain("白色杯子");
+    expect((await saveFullVideoScript({ userId, ...f, revision: 2, undo: true })).content).toEqual(legacy.content);
   });
 });

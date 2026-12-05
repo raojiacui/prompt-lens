@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, Download, Film, Loader2, Send, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, Download, Film, Loader2, Send, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFullVideoScript } from "./use-full-video-script";
-import { scriptTime, type FullVideoScript } from "@/lib/workflow/full-video-script";
+import { fullVideoScriptPrompt, scriptTime } from "@/lib/workflow/full-video-script";
 import { ScriptVideoPanel } from "./script-video-panel";
 
-function ScriptField({ label, value, onChange, disabled, title = false }: {
-  label: string; value: string; onChange: (value: string) => void; disabled: boolean; title?: boolean;
+function ScriptField({ label, value, onChange, disabled, title = false, labelHidden = false }: {
+  label: string; value: string; onChange: (value: string) => void; disabled: boolean; title?: boolean; labelHidden?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -19,7 +19,7 @@ function ScriptField({ label, value, onChange, disabled, title = false }: {
     return () => observer.disconnect();
   }, [value]);
   return <label className="block min-w-0">
-    <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
+    <span className={labelHidden ? "sr-only" : "mb-1 block text-xs font-medium text-muted-foreground"}>{label}</span>
     <textarea ref={ref} aria-label={label} rows={1} value={value} onChange={event => onChange(event.target.value)} disabled={disabled}
       className={`block min-h-10 w-full resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-2 leading-7 text-foreground transition-colors hover:border-border focus:border-primary/50 focus:bg-background focus:outline-none focus:ring-2 focus:ring-primary/10 disabled:opacity-60 ${title ? "text-lg font-semibold" : "text-sm"}`} />
   </label>;
@@ -36,6 +36,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
   const [videoOpen, setVideoOpen] = useState(false);
   const [preparingVideo, setPreparingVideo] = useState(false);
   const [instruction, setInstruction] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [scope, setScope] = useState<"all" | "selected">("all");
   const [sceneIds, setSceneIds] = useState<string[]>([]);
   const [payer, setPayer] = useState<"included" | "byok">(commercialEnabled ? "included" : "byok");
@@ -59,7 +60,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
     unsaved: text("未保存", "Unsaved"), saving: text("保存中…", "Saving…"),
     failed: text("保存失败", "Save failed"), conflict: text("编辑冲突", "Editing conflict"),
   };
-  const editField = (key: Exclude<keyof FullVideoScript, "scenes">, value: string) => { if (draft) script.edit({ ...draft, [key]: value }); };
+  const editField = (key: "title" | "summary" | "globalStyle" | "characters" | "continuityNotes", value: string) => { if (draft) script.edit({ ...draft, [key]: value }); };
   const effectivePayer = commercialEnabled ? payer : "byok";
   const cannotRewrite = effectivePayer === "included" ? !remainingRewrites : !hasUserApiKey;
   const selectedCandidate = script.candidate;
@@ -104,24 +105,30 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
       {!draft ? <p className="py-8 text-center text-sm text-muted-foreground">{script.status === "loading" ? statuses.loading : text("脚本暂不可用", "Script unavailable")}</p> : <>
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_44px]">
           <div className="min-w-0 space-y-6" aria-label={text("完整脚本编辑器", "Full script editor")}>
-            <ScriptField label={text("标题", "Title")} value={draft.title} disabled={script.busy} onChange={value => editField("title", value)} title />
-            <ScriptField label={text("整片解读", "Video interpretation")} value={draft.summary} disabled={script.busy} onChange={value => editField("summary", value)} />
-            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-              <ScriptField label={text("全局风格", "Global style")} value={draft.globalStyle} disabled={script.busy} onChange={value => editField("globalStyle", value)} />
-              <ScriptField label={text("角色与外观", "Characters and appearance")} value={draft.characters} disabled={script.busy} onChange={value => editField("characters", value)} />
-            </div>
+            {draft.format !== "timed-prompts" && <details className="rounded-lg border border-border p-3">
+              <summary className="cursor-pointer text-sm text-muted-foreground">{text("原稿补充信息（已保留，可精炼到各镜头）", "Preserved script context (can be refined into shots)")}</summary>
+              <div className="mt-3 space-y-3">
+                <ScriptField label={text("标题", "Title")} value={draft.title} disabled={script.busy} onChange={value => editField("title", value)} title />
+                <ScriptField label={text("整片解读", "Video interpretation")} value={draft.summary} disabled={script.busy} onChange={value => editField("summary", value)} />
+                <ScriptField label={text("全局风格", "Global style")} value={draft.globalStyle} disabled={script.busy} onChange={value => editField("globalStyle", value)} />
+                <ScriptField label={text("角色与外观", "Characters and appearance")} value={draft.characters} disabled={script.busy} onChange={value => editField("characters", value)} />
+                <ScriptField label={text("连续性与分析说明", "Continuity and analysis notes")} value={draft.continuityNotes} disabled={script.busy} onChange={value => editField("continuityNotes", value)} />
+              </div>
+            </details>}
             {draft.scenes.map((scene, index) => <div key={scene.id} className="min-w-0 border-t border-border pt-5">
               <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-2">
                 <h4 className="text-sm font-semibold">{text("镜头", "Scene")} {String(scene.sceneIndex).padStart(2, "0")}</h4>
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">{scriptTime(scene.startMs)} — {scriptTime(scene.endMs)}</span>
               </div>
-              <ScriptField label={text(`镜头 ${scene.sceneIndex} 脚本`, `Scene ${scene.sceneIndex} script`)} value={scene.text} disabled={script.busy}
+              <ScriptField label={text(`镜头 ${scene.sceneIndex} 脚本`, `Scene ${scene.sceneIndex} script`)} labelHidden value={scene.text} disabled={script.busy}
                 onChange={value => script.edit({ ...draft, scenes: draft.scenes.map((s, i) => i === index ? { ...s, text: value } : s) })} />
             </div>)}
-            <ScriptField label={text("连续性与分析说明", "Continuity and analysis notes")} value={draft.continuityNotes} disabled={script.busy} onChange={value => editField("continuityNotes", value)} />
           </div>
           <aside aria-label={text("脚本操作", "Script actions")} className="md:relative">
             <div ref={menuRef} className="relative flex flex-col items-start gap-2 md:sticky md:top-24">
+              <button type="button" aria-label={text("复制完整提示词", "Copy full prompt")} title={text("复制完整提示词", "Copy full prompt")} className="flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-primary/5 disabled:opacity-40" disabled={script.busy || script.dirty || script.status === "conflict"}
+                onClick={() => { void navigator.clipboard.writeText(fullVideoScriptPrompt(draft)).then(() => setCopyStatus(text("已复制", "Copied")), () => setCopyStatus(text("复制失败，请导出文本", "Copy failed; export the text"))); }}><Copy className="h-4 w-4" /></button>
+              {copyStatus && <span role="status" className="text-xs text-muted-foreground">{copyStatus}</span>}
               <div className="group relative">
                 <button type="button" aria-label={text("导出完整脚本", "Export full script")} title={text("导出完整脚本", "Export full script")}
                   aria-expanded={formatOpen} aria-haspopup="true" disabled={script.busy || script.status === "conflict"}
@@ -152,6 +159,10 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
             <Button type="button" variant="ghost" size="sm" disabled={script.busy || script.dirty || !script.document?.history.length} onClick={() => void script.apply("undo")}><Undo2 className="mr-1.5 h-3.5 w-3.5" />{text("恢复上一修订", "Restore previous revision")}</Button>
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+            <Button type="button" variant="outline" size="sm" disabled={script.busy || Boolean(script.pending)} onClick={() => {
+              setScope("all"); setSceneIds([]);
+              setInstruction(text("将整篇脚本精炼为可直接生成视频的提示词。每镜头一段，按景别与运镜、主体、动作过程、环境、光线与实际风格组织；合并必要的全局角色与连续性信息，删除分析报告和重复描述，保留原始时间、关键道具、动作顺序以及有依据的对白和声音。不要默认添加电影级镜头或电影感。", "Refine the whole script into direct video-generation prompts, one paragraph per shot: cinematography, subject, sequential action, context, and observed lighting/style. Incorporate essential global character and continuity details, remove reports and repetition, and preserve original timing, key props, action order and supported dialogue/sound. Do not default to cinematic styling."));
+            }}>{text("精炼为生成提示词", "Refine into generation prompts")}</Button>
             <select aria-label={text("脚本改写范围", "Script rewrite scope")} value={scope} disabled={script.busy || Boolean(script.pending)} onChange={event => setScope(event.target.value === "selected" ? "selected" : "all")} className="min-h-10 max-w-full rounded-lg border border-border bg-background px-2 text-sm">
               <option value="all">{text("整篇脚本", "Whole script")}</option><option value="selected">{text("指定镜头", "Selected scenes")}</option>
             </select>

@@ -29,10 +29,9 @@ export async function readFullVideoScript(userId: string, projectId: string, ver
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const latest = versions.filter((v, index) => versions.findIndex(other => other.originalSceneId === v.originalSceneId) === index);
   if (!bundle.scenes.length) throw new Error("SCRIPT_NO_SCENES");
-  const content = buildFullVideoScript(bundle.project.title, version.overview as Record<string, unknown>, bundle.scenes, latest.map(v => ({ ...v,
-    story: v.story as Record<string, unknown>, visual: v.visual as Record<string, unknown>, audio: v.audio as Record<string, unknown>,
-    transition: v.transition as Record<string, unknown>, metadata: v.metadata as Record<string, unknown>,
-    dialogue: v.dialogue as unknown[], narration: v.narration as unknown[], subtitle: v.subtitle as unknown[] })), zh);
+  const content = buildFullVideoScript(bundle.project.title, bundle.scenes, latest.map(v => ({
+    originalSceneId: v.originalSceneId, generationPrompt: v.generationPrompt, metadata: v.metadata as Record<string, unknown>,
+  })), zh);
   return db.transaction(async tx => {
     const row = await lockedScriptVersion(tx, userId, projectId, versionId);
     const saved = storedScript(row.metadata);

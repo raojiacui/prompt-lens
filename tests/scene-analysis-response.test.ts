@@ -20,6 +20,14 @@ function mock(value: unknown) {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe("scene analysis response compatibility", () => {
+  it("gets a separate concise script paragraph in the existing analysis call while retaining detailed output", async () => {
+    const fullScriptPrompt = "平视中近景，穿皮夹克的猫咪倚靠列车窗边，窗外景物向后掠过，暖黄色侧逆光。";
+    const fetchMock = mock({ ...response, fullScriptPrompt });
+    const result = await analyzeSceneBlueprint(input);
+    expect(result.metadata).toMatchObject({ fullScriptPrompt, fullScriptPromptSource: result.generationPrompt });
+    expect(result.generationPrompt).toContain(response.generationPrompt);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it.each([analyzeSceneBlueprint, analyzeImageBlueprint])("grounds style in the actual reference without rewriting saved cinematic evidence", async analyze => {
     const fetchMock = mock(response);
     const result = await analyze(input);

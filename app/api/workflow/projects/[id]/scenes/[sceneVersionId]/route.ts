@@ -23,7 +23,9 @@ export async function PATCH(
     if (body[key] !== undefined) updates[key] = body[key];
   }
   if (typeof body.generationPrompt === "string") {
-    updates.metadata = sql`${sceneVersions.metadata} || '{"recreationPromptVersion":1}'::jsonb`;
+    updates.metadata = sql`(${sceneVersions.metadata} - 'fullScriptPrompt' - 'fullScriptPromptSource') || '{"recreationPromptVersion":1}'::jsonb`;
+  } else if (Object.keys(updates).length > 1) {
+    updates.metadata = sql`${sceneVersions.metadata} - 'fullScriptPrompt' - 'fullScriptPromptSource'`;
   }
 
   if (Object.keys(updates).length === 1) {

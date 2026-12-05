@@ -13,7 +13,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: "better-auth.session_data", value: Buffer.from(JSON.stringify({ session, expiresAt, signature })).toString("base64url"), domain: hostname, path: "/" }]);
 });
 async function fixture(page: Page) {
-  const content = { title: "Thirty-second story", summary: "A traveler crosses the lake and enters a snowy palace.", globalStyle: "cinematic", characters: "One traveler in white", continuityNotes: "Keep the same costume", scenes: [{ id: sceneId, sceneIndex: 1, startMs: 0, endMs: 30000, text: "Wide establishing shot of the lake. Track the traveler towards the snowy palace, then cut to the palace entrance." }] };
+  const content = { format: "timed-prompts" as const, title: "Thirty-second story", summary: "", globalStyle: "", characters: "", continuityNotes: "", scenes: [{ id: sceneId, sceneIndex: 1, startMs: 0, endMs: 30000, text: "Wide establishing shot of the lake. Track the traveler in white towards the snowy palace, then cut to the palace entrance, preserving the same traveler's appearance." }] };
   const document = { revision: 1, content, savedAt: new Date().toISOString(), history: [], candidates: [] };
   const calls = { previews: 0, submits: 0, canGenerate: true, unknown: false, expired: false, result: "generating" };
   let job: Record<string, unknown> | null = null;
@@ -71,7 +71,8 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) test(`script
   await expect(panel.getByLabel(zh ? "长视频时长" : "Video duration", { exact: true })).toHaveValue("30");
   await panel.getByRole("button", { name: zh ? "生成提示词预览" : "Preview prompt", exact: true }).click();
   const prompt = panel.getByLabel(zh ? "长视频实际提示词" : "Actual video prompt", { exact: true });
-  await expect(prompt).toHaveValue(/SHOT 1/);
+  await expect(prompt).toHaveValue(/^Shot 1｜00:00.000–00:30.000\nWide establishing shot/);
+  await expect(prompt).not.toHaveValue(/Title:|Story:|cinematic/);
   await expect(prompt).toHaveValue(/00:30.000/);
   const confirm = panel.getByRole("button", { name: zh ? "确认生成 30 秒视频" : "Generate 30-second video", exact: true });
   await expect(confirm).toBeDisabled();
