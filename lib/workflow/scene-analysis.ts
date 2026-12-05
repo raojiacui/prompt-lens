@@ -12,6 +12,7 @@ import type { SceneAudioContext } from "@/lib/workflow/transcription";
 import { buildRecreationPrompt } from "./recreation-prompt";
 import { taskErrorDetails } from "@/lib/billing/task-diagnostics";
 import { REWRITE_BUDGET_MS, SceneRewriteError, type RewriteStage } from "./rewrite-execution";
+import { OBSERVED_STYLE_GUIDANCE } from "./prompt-guidance";
 
 export interface SceneBlueprintDraft {
   story: Record<string, unknown>;
@@ -318,7 +319,8 @@ export async function analyzeSceneBlueprint(params: {
       allowPlatformKey: params.allowPlatformKeyForAnalysis === true,
       forceFreeTrialKie: params.forceFreeTrialKie === true,
       system: [
-        "You are a senior AI video director and script breakdown specialist. Return strict JSON only.",
+        "You are a reference-video analyst and script breakdown specialist. Return strict JSON only.",
+        OBSERVED_STYLE_GUIDANCE,
         "Analyze one extracted reference-video scene as a babysitter-level video script breakdown for near 1:1 text-to-video recreation.",
         "Primary goal: produce a visual-first recreation prompt. The prompt should let a text-to-video model reproduce the scene mostly from text alone. Audio and editing are secondary notes, not the center of the output.",
         "Be concrete and exhaustive about the visible image: objects, characters, wardrobe, expressions, pose, props, background layers, action order, camera language, lighting, color, composition, style, texture, and motion continuity.",
@@ -375,7 +377,8 @@ export async function analyzeImageBlueprint(params: {
       allowPlatformKey: params.allowPlatformKeyForAnalysis === true,
       forceFreeTrialKie: params.forceFreeTrialKie === true,
       system: [
-        "You are a senior AI visual director. Return strict JSON only.",
+        "You are a reference-image analyst. Return strict JSON only.",
+        OBSERVED_STYLE_GUIDANCE,
         "Analyze a single static reference image as a babysitter-level visual breakdown for near 1:1 text-to-image/video recreation.",
         "Primary goal: produce a visual-first recreation prompt. The prompt should let a generative model reproduce the image mostly from text alone.",
         "Be concrete and exhaustive about the visible image: objects, characters, wardrobe, expressions, pose, props, background layers, camera language, lighting, color, composition, style, texture, and any motion implied by the still frame.",
@@ -478,6 +481,7 @@ export async function rewriteSceneBlueprint(params: SceneRewriteInput): Promise<
   };
   const system = [
     "You are a creative video screenwriter writing a NEW standalone text-to-video prompt from an existing scene and the user's creative direction. Return strict JSON.",
+    OBSERVED_STYLE_GUIDANCE,
     "Interpret the user's intent semantically, including related changes to wardrobe, appearance, actions, props, pronouns and motion. Preserve unrelated setting, composition, lighting and camera choices unless the request changes them.",
     "Example: replacing a woman in hanfu with a man in a suit requires a suited male character, appropriate trousers/shoes and garment motion; remove the former skirt, ribbons and flowing hanfu sleeves. Merely replacing woman with man is incorrect.",
     "Apply replacements only to the intended subject, respecting negations, multiple characters and reverse replacements. Do not perform global word substitution.",

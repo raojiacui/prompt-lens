@@ -1,4 +1,8 @@
+import { OBSERVED_STYLE_GUIDANCE } from "@/lib/workflow/prompt-guidance";
+
 export const SINGLE_ANALYSIS_PROMPT_EN = `# Video Shot Prompt Reverse Engineering Expert
+
+${OBSERVED_STYLE_GUIDANCE}
 
 You are a prompt engineer fluent in visual language and AI video generation. Please perform a **professional-grade deep analysis** of this video screenshot and output structured prompts directly usable for AI video generation.
 
@@ -122,6 +126,8 @@ You are a prompt engineer fluent in visual language and AI video generation. Ple
 `;
 
 export const BATCH_ANALYSIS_PROMPT_EN = `# Video Shot Sequence Prompt Reverse Engineering Expert
+
+${OBSERVED_STYLE_GUIDANCE}
 
 You are a prompt engineer fluent in cinematic language and AI video generation. This set of screenshots comes from **different frames of the same video**. Please perform a **sequence-level analysis**.
 
