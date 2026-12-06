@@ -1,7 +1,7 @@
 # ADR 0101：排除带近黑白边栏的空白镜头
 
 - 日期：2026-12-06
-- 状态：已本地验证并提交；负责人随后授权推送，测试 Worker 已更新并通过合成素材验证，Web 待 staging/v2 的 Git 自动部署。补充 ADR 0053 的空白识别边界。
+- 状态：已本地验证并提交；负责人随后授权推送，测试 Worker 已更新并通过合成素材验证，Web 已通过 staging/v2 的 Git 自动部署至测试站。补充 ADR 0053 的空白识别边界。
 
 ## 背景
 
@@ -47,3 +47,12 @@
 - 运行文件 scene-refine.py、scene-segments.mjs、server.mjs、scene-detect.py 的 SHA-256 均与本地提交一致。Windows Fly SSH 在输出完整成功断言 JSON 后报终端句柄错误；依据完整结果和文件指纹核验，未把客户端句柄错误记录为业务成功退出码。
 - SSH 核验期间机器按原空闲规则自动挂起，按需恢复完成验证；没有关闭调度或修改自动挂起策略。
 - Web 继续使用约定的测试项目 prj_wGvOLlXsOzpVUGZiK3spsAIxXAjI，推送前远端 staging/v2 为 695ee7703109f26cd703627617fee15d3051acc5。正式分支仍为 7d22e38460b41fff2ed3885304d3b18f400998c2，正式域名部署仍为 dpl_BTtqUUUTPLLFax6WT1vg3j4s1UzK。随后只进行 staging/v2 快进推送，核对 Git 来源及固定测试域名，不执行 Vercel CLI 上传或手动提升。
+
+## Web 发布结果
+
+- 远端 staging/v2 已快进至 4424e8112378ca11109bf7348f131ba9cc2befd1；包含清理序列化尾注、完整脚本故事字段及近黑白边栏过滤修复。正式分支 SHA 与推送前一致。
+- Git 自动部署 dpl_ECwAM3x33V9fpXe1MjncKUxjibYA 为 READY、source=git，GitHub ref 为 staging/v2、SHA 与远端一致。测试项目 ID/name 正确；固定域名 prompt-lens-v2-test.vercel.app 已指向该部署，aliasError=null。
+- 发布后 /login=200；匿名 /dashboard?tab=analyze=307 至登录并保留 next；匿名 /api/workflow/projects=401。测试 Worker /healthz=200。
+- 正式域名 prompt-lens.cc.cd 仍对应 dpl_BTtqUUUTPLLFax6WT1vg3j4s1UzK，正式 Worker 未发布。未修改邀请名单、环境变量、存储 CORS、回调或业务数据。
+- 新自动拆镜才采用 v4，历史报价及失败卡片保留原快照；没有批量删除历史第 4 镜头、自动重新分析或扣费。历史 MEDIA_PREPARATION_FAILED 的具体诊断仍未确认。
+- 本节仅本地提交保存证据，不为同步上线记录再次触发部署。真实登录后的原视频新拆镜、收费模型和实际生成质量未在本轮远端执行，验收状态不据部署 READY 改为通过。
