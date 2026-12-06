@@ -12,7 +12,7 @@ import type { SceneAudioContext } from "@/lib/workflow/transcription";
 import { buildRecreationPrompt } from "./recreation-prompt";
 import { taskErrorDetails } from "@/lib/billing/task-diagnostics";
 import { REWRITE_BUDGET_MS, SceneRewriteError, type RewriteStage } from "./rewrite-execution";
-import { OBSERVED_STYLE_GUIDANCE, TIMED_SHOT_GUIDANCE } from "./prompt-guidance";
+import { NATURAL_PROMPT_GUIDANCE, OBSERVED_STYLE_GUIDANCE, TIMED_SHOT_GUIDANCE } from "./prompt-guidance";
 
 export interface SceneBlueprintDraft {
   story: Record<string, unknown>;
@@ -121,7 +121,7 @@ function fullScriptPromptMetadata(raw: Record<string, unknown>, generationPrompt
   return { fullScriptPrompt: prompt.replace(/\s+/gu, " "), fullScriptPromptSource: generationPrompt };
 }
 
-const FULL_SCRIPT_ANALYSIS_GUIDANCE = `Also return fullScriptPrompt as a separate concise generation paragraph for this scene, synthesizing the same evidence as the detailed analysis. Keep generationPrompt detailed. ${TIMED_SHOT_GUIDANCE}`;
+const FULL_SCRIPT_ANALYSIS_GUIDANCE = `Also return fullScriptPrompt as a separate concise generation paragraph for this scene, synthesizing the same evidence as the detailed analysis. Keep generationPrompt detailed. ${TIMED_SHOT_GUIDANCE} ${NATURAL_PROMPT_GUIDANCE}`;
 
 function composeChineseGenerationPrompt(raw: Record<string, unknown>, fallback: SceneBlueprintDraft) {
   const visual = { ...fallback.visual, ...safeObject(raw.visual) };

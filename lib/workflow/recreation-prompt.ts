@@ -1,5 +1,11 @@
 type PromptScene = { generationPrompt: string; visual: Record<string, unknown>; audio?: unknown; dialogue?: unknown; narration?: unknown; subtitle?: unknown; transition?: unknown; metadata?: Record<string, unknown> | null };
 
+// Only strip the known serialized supplements, not natural-language sound or cuts.
+const serializedSupplement = /^(?:声音|Audio)\s*[:：]\s*(?:transcript|soundStyle|music|ambient|soundEffects)\s*[:：]|^(?:节奏与转场|Timing and transitions)\s*[:：]\s*(?:editing|in|out|rhythm|pacing|techniques)\s*[:：]/iu;
+export function cleanGenerationPrompt(prompt: string) {
+  return prompt.split(/\r?\n[\t ]*\r?\n/u).filter(block => !serializedSupplement.test(block.trim())).join("\n\n").trim();
+}
+
 function detail(value: unknown): string {
   if (typeof value === "string") return value.trim();
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
@@ -13,7 +19,7 @@ function detail(value: unknown): string {
 
 /** Preserve visual constraints in the text actually copied or sent to a generation model. */
 export function buildRecreationPrompt(scene: PromptScene) {
-  const prompt = scene.generationPrompt.trim();
+  const prompt = cleanGenerationPrompt(scene.generationPrompt);
   if (!prompt || scene.metadata?.analysisProvider === "fallback" || scene.metadata?.recreationPromptVersion === 1) return prompt;
   const zh = /[\u4e00-\u9fff]/.test(prompt);
   const groups = [
@@ -32,8 +38,7 @@ export function buildRecreationPrompt(scene: PromptScene) {
   });
   for (const [label, value] of [
     [zh ? "对白" : "Dialogue", scene.dialogue], [zh ? "旁白" : "Narration", scene.narration],
-    [zh ? "字幕" : "Subtitles", scene.subtitle], [zh ? "声音" : "Audio", scene.audio],
-    [zh ? "节奏与转场" : "Timing and transitions", scene.transition],
+    [zh ? "字幕" : "Subtitles", scene.subtitle],
   ] as const) {
     const content = detail(value);
     if (content && !prompt.includes(content) && !seen.has(content)) {
