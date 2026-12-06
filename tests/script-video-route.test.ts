@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-const mocks = vi.hoisted(() => ({ session: vi.fn(), preview: vi.fn(), submit: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), preview: vi.fn(), submit: vi.fn(), read: vi.fn(), run: vi.fn(), wake: vi.fn(), scheduled: [] as Array<() => Promise<void>> }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
 vi.mock("@/lib/workflow/script-video-generation", () => ({ previewScriptVideo: mocks.preview, submitScriptVideo: mocks.submit, readScriptVideoJob: mocks.read }));
+vi.mock("next/server", async importOriginal => ({ ...await importOriginal<typeof import("next/server")>(), after: (callback: () => Promise<void>) => { mocks.scheduled.push(callback); } }));
+vi.mock("@/lib/billing/commercial-task-runner", () => ({ runCommercialTask: mocks.run }));
+vi.mock("@/lib/billing/reconciliation-worker", () => ({ wakeReconciliationWorker: mocks.wake }));
 import { POST, GET } from "@/app/api/workflow/projects/[id]/script/video/route";
 const id = "11111111-1111-4111-8111-111111111111";
 const params = { params: Promise.resolve({ id }) };
 const input = { action: "preview", versionId: id, revision: 1, language: "zh", settings: { duration: 30, resolution: "720p", aspectRatio: "16:9", generateAudio: false } };
 const request = (body: unknown, origin = "http://localhost") => new NextRequest("http://localhost/api/video", { method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 describe("script-video route", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.session.mockResolvedValue({ user: { id: "owner" } }); mocks.preview.mockResolvedValue({ token: "signed" }); mocks.submit.mockResolvedValue({ generationId: id }); mocks.read.mockResolvedValue({ generationId: id }); });
+  beforeEach(() => { vi.clearAllMocks(); mocks.scheduled.length = 0; mocks.session.mockResolvedValue({ user: { id: "owner" } }); mocks.preview.mockResolvedValue({ token: "signed" }); mocks.submit.mockResolvedValue({ generationId: id }); mocks.read.mockResolvedValue({ generationId: id }); });
   it("denies anonymous preview, paid confirmation and task retrieval", async () => {
     mocks.session.mockResolvedValue(null);
     expect((await POST(request(input), params)).status).toBe(401);
@@ -43,4 +46,21 @@ describe("script-video route", () => {
     const result = await GET(new NextRequest(`http://localhost/api/video?generationId=${id}`), params);
     expect(result.status).toBe(503); expect(JSON.stringify(await result.json())).not.toContain("private detail");
   });
+  it("binds the payer at preview and schedules a confirmed platform task with background reconciliation", async () => {
+    await POST(request({...input,payer:"platform"}),params);
+    expect(mocks.preview).toHaveBeenCalledWith(expect.objectContaining({payer:"platform"}));
+    mocks.submit.mockResolvedValueOnce({generationId:id,commercialTaskId:id,stage:"queued"});
+    expect((await POST(request({action:"submit",token:"signed",confirmedCost:true}),params)).status).toBe(200);
+    expect(mocks.run).not.toHaveBeenCalled();
+    for(const callback of mocks.scheduled) await callback();
+    expect(mocks.run).toHaveBeenCalledWith(id); expect(mocks.wake).toHaveBeenCalledWith("script_video_confirm");
+  });
+
+  it("reports insufficient credits as a payment error, not a rewrite allowance error", async () => {
+    mocks.submit.mockRejectedValueOnce(new Error("INSUFFICIENT_COMMERCIAL_BALANCE"));
+    const response = await POST(request({action:"submit",token:"signed",confirmedCost:true}),params);
+    expect(response.status).toBe(402); expect((await response.json()).error).toContain("积分余额不足");
+    expect(mocks.scheduled).toHaveLength(0);
+  });
+
 });

@@ -5,8 +5,9 @@ import { advanceGenerationProgress, isGenerationStage } from "@/lib/reference-vi
 import type { GenerationVariant } from "@/lib/reference-video/types";
 import type { ScriptVideoSnapshot } from "@/lib/workflow/script-video-preview";
 import type { ScriptVideoSettings } from "@/lib/workflow/script-video-compiler";
+import { taskFailureMessage } from "@/lib/billing/task-failure-message";
 
-export type ScriptVideoPreview = { snapshot: ScriptVideoSnapshot; token: string; canGenerate: boolean; payload: unknown };
+export type ScriptVideoPreview = { snapshot: ScriptVideoSnapshot; token: string; canGenerate: boolean; payload: unknown; billing?: { availableCredits?: number; frozen?: boolean } };
 export function useScriptVideo(projectId: string, versionId: string, revision: number, language: "zh" | "en", expiresAt?: string) {
   const url = `/api/workflow/projects/${projectId}/script/video`;
   const storageKey = `promptlens:script-video:${projectId}:${versionId}`;
@@ -39,7 +40,13 @@ export function useScriptVideo(projectId: string, versionId: string, revision: n
     try {
       const job = await json(await fetchWithSessionRefresh(`${url}?generationId=${encodeURIComponent(id)}`, { cache: "no-store" }));
       let next = { ...(variantRef.current || initial(id)), providerTaskId: job.providerTaskId || undefined, error: job.error || undefined };
-      if (job.providerTaskId) {
+      if (job.commercialTaskId) {
+        next = { ...next, status: job.status === "completed" ? "completed" : job.status === "failed" ? "failed" : job.stage === "review" ? "review" : "generating",
+          videoUrl: job.status === "completed" ? job.videoUrl : undefined,
+          error: job.status === "failed" ? taskFailureMessage({ failureCode: job.failureCode, chargedCredits: job.chargedCredits, payer: "platform" }, language)
+            : job.stage === "review" ? tr("生成结果待核对，预留积分暂未释放，请勿重复创建付费任务。", "Generation is under review. Reserved credits remain held; do not create another paid task.") : undefined,
+          lifecycle: advanceGenerationProgress(next.lifecycle, job.status === "completed" ? "complete" : "generating") };
+      } else if (job.providerTaskId) {
         const status = await json(await fetchWithSessionRefresh(`/api/generation-jobs?taskId=${encodeURIComponent(job.providerTaskId)}`, { cache: "no-store" }));
         const stage = status.status === "success" ? "complete" : status.stage === "reviewing_output" ? "reviewing_output" : "generating";
         next = { ...next, status: status.status === "success" ? "completed" : status.status === "fail" ? "failed" : status.status === "review" ? "review" : "generating",
@@ -72,12 +79,12 @@ export function useScriptVideo(projectId: string, versionId: string, revision: n
     const timer = setInterval(() => void refresh(taskId), 5000);
     return () => clearInterval(timer);
   }, [taskId, variant?.status, busy]);
-  async function prepare(settings: ScriptVideoSettings, editedPrompt?: string) {
+  async function prepare(settings: ScriptVideoSettings, editedPrompt?: string, payer: "platform" | "byok" = "byok") {
     if (lock.current || taskId) return null;
     lock.current = true; setBusy(true); setError("");
     try {
       const result = await json(await fetchWithSessionRefresh(url, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "preview", versionId, revision, language, settings, ...(editedPrompt !== undefined ? { editedPrompt } : {}) }) })) as ScriptVideoPreview;
+        body: JSON.stringify({ action: "preview", versionId, revision, language, settings, payer, ...(editedPrompt !== undefined ? { editedPrompt } : {}) }) })) as ScriptVideoPreview;
       setPreview(result); return result;
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); return null; }
     finally { setBusy(false); lock.current = false; }
@@ -96,7 +103,7 @@ export function useScriptVideo(projectId: string, versionId: string, revision: n
       await refresh(id);
     } catch (reason) {
       const code = (reason as { code?: string }).code;
-      if (code && ["SCRIPT_VIDEO_PREVIEW_EXPIRED", "SCRIPT_VIDEO_INVALID_PREVIEW", "SCRIPT_VIDEO_KIE_KEY_REQUIRED", "SCRIPT_VIDEO_CONCURRENCY_LIMIT", "SCRIPT_VIDEO_REVIEW_LIMIT"].includes(code)) {
+      if (code && ["SCRIPT_VIDEO_PREVIEW_EXPIRED", "SCRIPT_VIDEO_INVALID_PREVIEW", "SCRIPT_VIDEO_KIE_KEY_REQUIRED", "SCRIPT_VIDEO_CONCURRENCY_LIMIT", "SCRIPT_VIDEO_REVIEW_LIMIT", "INSUFFICIENT_COMMERCIAL_BALANCE", "COMMERCIAL_WALLET_UNDER_REVIEW", "COMMERCIAL_NOT_ENABLED", "KIE_KEY_REQUIRED", "QUOTE_EXPIRED", "PROMPT_INVALID", "PROMPT_BLOCKED", "PROMPT_REVIEW_REQUIRED", "PROMPT_SCAN_RATE_LIMITED", "PROMPT_SCAN_UNAVAILABLE"].includes(code)) {
         remember(""); setTaskId(""); setVariant(null);
       } else setVariant({ ...initial(id), status: "review", error: tr("提交结果待核实，请查询此任务，勿重复创建。", "Submission unconfirmed. Retrieve this task; do not submit again.") });
       setError(reason instanceof Error ? reason.message : String(reason));

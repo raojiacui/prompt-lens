@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { AnalysisExecutionLost, executionCondition } from "./analysis-execution";
-import { db, commercialTasks, projects } from "@/lib/db";
+import { db, commercialTasks, projects, workflowJobs } from "@/lib/db";
 import { reserveCommercialTaskInTransaction } from "./commercial-wallet";
 import { commercialConsumptionEnabled, executeCommercialAnalysis } from "./commercial-analysis";
 import { executeCommercialGeneration, markCommercialGenerationForReview } from "./commercial-generation";
@@ -23,6 +23,12 @@ export async function confirmCommercialTaskInTransaction(tx: Parameters<Paramete
       if (projectId) {
         const [project] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.userId, userId))).for("update");
         if (!project) throw new Error("PROJECT_NOT_FOUND");
+        if ((task.input as { purpose?: string }).purpose === "full_script_video") {
+          const paid = await tx.select({ id: commercialTasks.id }).from(commercialTasks).where(and(eq(commercialTasks.userId, userId),
+            sql`${commercialTasks.input}->>'projectId' = ${projectId}`, sql`${commercialTasks.input}->>'purpose' = 'full_script_video'`, sql`${commercialTasks.state} IN ('queued','running','review')`));
+          const byok = await tx.select({ id: workflowJobs.id }).from(workflowJobs).where(and(eq(workflowJobs.projectId, projectId), eq(workflowJobs.status, "processing"), sql`${workflowJobs.input}->>'kind' = 'full_script_video'`));
+          if (paid.length + byok.length >= 2) throw new Error("SCRIPT_VIDEO_CONCURRENCY_LIMIT");
+        }
       }
     }
     if (task.kind === "analysis") {

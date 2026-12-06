@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { db, projects, videoGeneration, workflowJobs } from "@/lib/db";
+import { db, commercialTasks, projects, videoGeneration, workflowJobs } from "@/lib/db";
 import { getUserCredential } from "@/lib/byok/credentials";
 import { generationKeyFingerprint } from "@/lib/billing/generation-key";
 import { assertPromptAllowed, PromptModerationError } from "@/lib/safety/waffo-prompt-scan";
@@ -8,13 +8,24 @@ import { KieProviderError } from "@/lib/reference-video/kie-veo";
 import { readFullVideoScript, lockedScriptVersion } from "./full-video-script-store";
 import { signScriptVideoPreview, verifyScriptVideoPreview, type ScriptVideoSnapshot } from "./script-video-preview";
 import { SCRIPT_VIDEO_MODEL, SCRIPT_VIDEO_REVIEW_LIMIT, type ScriptVideoSettings } from "./script-video-compiler";
+import { readPlatformScriptVideo, submitPlatformScriptVideo } from "./script-video-platform";
+import { getPlatformKieApiKey } from "@/lib/billing/platform-access";
+import { commercialConsumptionEnabled } from "@/lib/billing/commercial-analysis";
+import { refreshCommercialWallet } from "@/lib/billing/commercial-wallet";
 
 type Job = typeof workflowJobs.$inferSelect;
 type SnapshotInput = { kind: "full_script_video"; snapshot: ScriptVideoSnapshot; keyFingerprint: string };
-export async function previewScriptVideo(input: { userId: string; projectId: string; versionId: string; revision: number; settings: ScriptVideoSettings; language: "zh" | "en"; editedPrompt?: string }) {
+export async function previewScriptVideo(input: { userId: string; projectId: string; versionId: string; revision: number; settings: ScriptVideoSettings; language: "zh" | "en"; editedPrompt?: string; payer?: "platform" | "byok" }) {
   const document = await readFullVideoScript(input.userId, input.projectId, input.versionId, input.language === "zh");
   if (document.revision !== input.revision) throw new Error("SCRIPT_CONFLICT");
   const preview = signScriptVideoPreview({ ...input, content: document.content });
+  if (input.payer === "platform") {
+    const ready = commercialConsumptionEnabled() && Boolean(getPlatformKieApiKey());
+    const wallet = ready ? await refreshCommercialWallet(input.userId) : null;
+    return { ...preview, canGenerate: Boolean(ready && wallet && !wallet.frozen && wallet.credits >= preview.snapshot.billing!.credits),
+      billing: { payer: "platform", provider: "kie", credits: preview.snapshot.billing!.credits, quantity: 1,
+        ...(wallet ? { availableCredits: wallet.credits, frozen: wallet.frozen } : {}) } };
+  }
   const credential = await getUserCredential(input.userId, "kie");
   return { ...preview, canGenerate: Boolean(credential), billing: { payer: "byok", provider: "kie", chargedCredits: 0, quantity: 1 } };
 }
@@ -41,6 +52,8 @@ function publicJob(job: Job) {
     error: job.error, snapshot: (job.input as Partial<SnapshotInput>).snapshot };
 }
 export async function readScriptVideoJob(userId: string, projectId: string, generationId: string) {
+  const platform = await readPlatformScriptVideo(userId, projectId, generationId);
+  if (platform) return platform;
   const job = await ownedScriptJob(userId, projectId, generationId);
   // A saved external ID is sufficient to repair a database failure after submission.
   await registerProviderRecord(job);
@@ -48,6 +61,8 @@ export async function readScriptVideoJob(userId: string, projectId: string, gene
 }
 export async function submitScriptVideo(userId: string, projectId: string, token: string) {
   const snapshot = verifyScriptVideoPreview(token, userId, projectId, true);
+  if (snapshot.prompt.length > SCRIPT_VIDEO_REVIEW_LIMIT) throw new Error("SCRIPT_VIDEO_REVIEW_LIMIT");
+  if (snapshot.billing?.payer === "platform") return submitPlatformScriptVideo(userId, projectId, snapshot);
   const existing = await db.query.workflowJobs.findFirst({ where: eq(workflowJobs.id, snapshot.generationId) });
   if (existing) return readScriptVideoJob(userId, projectId, snapshot.generationId);
   if (snapshot.expiresAt <= Date.now()) throw new Error("SCRIPT_VIDEO_PREVIEW_EXPIRED");
@@ -61,7 +76,9 @@ export async function submitScriptVideo(userId: string, projectId: string, token
     if (duplicate) return null;
     const active = await tx.select({ id: workflowJobs.id }).from(workflowJobs).where(and(eq(workflowJobs.projectId, projectId),
       eq(workflowJobs.status, "processing"), sql`${workflowJobs.input}->>'kind' = 'full_script_video'`));
-    if (active.length >= 2) throw new Error("SCRIPT_VIDEO_CONCURRENCY_LIMIT");
+    const paid = await tx.select({ id: commercialTasks.id }).from(commercialTasks).where(and(eq(commercialTasks.userId, userId),
+      sql`${commercialTasks.input}->>'projectId' = ${projectId}`, sql`${commercialTasks.input}->>'purpose' = 'full_script_video'`, sql`${commercialTasks.state} IN ('queued','running','review')`));
+    if (active.length + paid.length >= 2) throw new Error("SCRIPT_VIDEO_CONCURRENCY_LIMIT");
     const [created] = await tx.insert(workflowJobs).values({ id: snapshot.generationId, projectId, type: "GENERATE_VIDEO", provider: "kie", modelId: SCRIPT_VIDEO_MODEL,
       status: "processing", input: { kind: "full_script_video", snapshot, keyFingerprint: fingerprint }, output: { stage: "moderating" } }).returning();
     return created;

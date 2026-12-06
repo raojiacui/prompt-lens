@@ -54,10 +54,10 @@ describe("Seedance 2.5 full-script compiler", () => {
     expect(() => compileScriptVideo({ ...script, scenes: [] }, settings)).toThrow("SCRIPT_VIDEO_INCOMPLETE");
     expect(() => compileScriptVideo({ ...script, scenes: [...script.scenes].reverse() }, settings)).toThrow("SCRIPT_VIDEO_INVALID_TIMING");
   });
-  it("exposes the model only for BYOK and rejects platform billing and unsupported material routes", () => {
-    expect(generationChoices("kie").some(m => m.providerModelId === SCRIPT_VIDEO_MODEL)).toBe(false);
+  it("exposes both billing modes and rejects unsupported material routes", () => {
+    expect(generationChoices("kie").some(m => m.providerModelId === SCRIPT_VIDEO_MODEL)).toBe(true);
     expect(generationChoices("kie", "byok").some(m => m.providerModelId === SCRIPT_VIDEO_MODEL)).toBe(true);
-    expect(() => buildCommercialGenerationPayload({ model: SCRIPT_VIDEO_MODEL, userPrompt: "A coherent story", duration: 30, quality: "720p" })).toThrow("BYOK_ONLY_MODEL");
+    expect(buildCommercialGenerationPayload({ model: SCRIPT_VIDEO_MODEL, userPrompt: "A coherent story", duration: 30, quality: "720p" }).model).toBe(SCRIPT_VIDEO_MODEL);
     expect(() => buildMarketGenerationPayload({ modelId: SCRIPT_VIDEO_MODEL, prompt: "story", ...settings }, ["image"])).toThrow("GENERATION_MATERIALS_UNSUPPORTED");
     expect(() => buildMarketGenerationPayload({ modelId: SCRIPT_VIDEO_MODEL, prompt: "story", ...settings, duration: -1 })).toThrow();
   });

@@ -64,7 +64,7 @@ export const modelRegistry: ModelRegistryEntry[] = [
   {
     id: "seedance-2-5", displayName: "Seedance 2.5", family: "Seedance",
     category: "video_generation", provider: "kie", providerModelId: "bytedance/seedance-2-5",
-    enabled: true, experimental: true, billingModes: ["byok"],
+    enabled: true, experimental: true, billingModes: ["byok", "platform"],
     capabilities: ["text", "multi_shot", "native_audio"],
     maxDuration: 30, durationOptions: Array.from({ length: 27 }, (_, i) => i + 4),
     aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],

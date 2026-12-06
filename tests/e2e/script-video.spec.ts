@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHmac } from "node:crypto";
+import { estimateGeneration } from "../../lib/billing/pricing-v6";
 import { compileScriptVideo } from "../../lib/workflow/script-video-compiler";
 const projectId = "11111111-1111-4111-8111-111111111111", versionId = "22222222-2222-4222-8222-222222222222";
 const sceneId = "33333333-3333-4333-8333-333333333333", generationId = "44444444-4444-4444-8444-444444444444";
@@ -17,6 +18,7 @@ async function fixture(page: Page) {
   const document = { revision: 1, content, savedAt: new Date().toISOString(), history: [], candidates: [] };
   const calls = { previews: 0, submits: 0, canGenerate: true, unknown: false, expired: false, result: "generating" };
   let job: Record<string, unknown> | null = null;
+  let platform = false;
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url()); const path = url.pathname; let body: unknown = {};
     if (path.includes("/auth/get-session")) body = { user: { id: "owner", name: "Test", email: "raojiacui@gmail.com", role: "user" }, session: { id: "local", token: "local-only", expiresAt: new Date(Date.now() + 3600000).toISOString() } };
@@ -28,20 +30,22 @@ async function fixture(page: Page) {
       const scene = { id: sceneId, originalSceneId: sceneId, projectVersionId: versionId, sceneIndex: 1, story: { summary: content.summary }, visual: {}, dialogue: [], subtitle: [], audio: {}, transition: {}, generationPrompt: content.scenes[0].text, duration: 30 };
       body = { project: { id: projectId, title: content.title, status: "ready", activeVersionId: versionId }, versions: [version], activeVersion: version, scenes: [{ id: sceneId, sceneIndex: 1, startTime: 0, endTime: 30, duration: 30, status: "completed", keyframeUrls: [] }], sceneVersions: [scene], allSceneVersions: [scene] };
     } else if (path.endsWith("/script/video")) {
-      if (route.request().method() === "GET") body = job;
+      if (route.request().method() === "GET") body = platform && job ? {...job, status: calls.result === "success" ? "completed" : calls.result === "fail" ? "failed" : "processing", stage: calls.result === "review" ? "review" : "running", videoUrl: calls.result === "success" ? "/remotion/remix-flow/rewrite-before.mp4" : undefined} : job;
       else {
         const input = route.request().postDataJSON();
         if (input.action === "preview") {
           calls.previews++;
           try {
             const compiled = compileScriptVideo(content, input.settings, input.editedPrompt);
-            body = { token: "signed-local-fixture", canGenerate: calls.canGenerate, payload: compiled.payload, snapshot: { generationId, projectId, versionId, revision: 1, expiresAt: Date.now() + 600000, prompt: compiled.prompt, settings: input.settings } };
+            platform = input.payer === "platform";
+            expect(input.settings.generateAudio).toBe(false);
+            body = { token: "signed-local-fixture", canGenerate: calls.canGenerate, payload: compiled.payload, billing: platform ? {availableCredits:1500} : undefined, snapshot: { ...(platform ? {billing:{payer:"platform",credits:estimateGeneration({modelId:"bytedance/seedance-2-5",resolution:input.settings.resolution,durationSeconds:input.settings.duration,audio:false}).credits,pricingVersion:"fixture"}} : {}), generationId, projectId, versionId, revision: 1, expiresAt: Date.now() + 600000, prompt: compiled.prompt, settings: input.settings } };
           } catch { await route.fulfill({ status: 400, json: { code: "SCRIPT_VIDEO_TOO_LONG", error: "The source exceeds the selected duration; no truncation." } }); return; }
         } else {
           calls.submits++;
           expect(input).toEqual({ action: "submit", token: "signed-local-fixture", confirmedCost: true });
           if (calls.expired) { calls.expired = false; await route.fulfill({ status: 409, json: { code: "SCRIPT_VIDEO_PREVIEW_EXPIRED", error: "Preview expired" } }); return; }
-          job = { generationId, providerTaskId: calls.unknown ? null : "supplier-task", status: "processing", stage: calls.unknown ? "unknown_submission" : "queued", error: calls.unknown ? "Submission unconfirmed; check the KIE console." : null };
+          job = { generationId, ...(platform ? {commercialTaskId:generationId} : {}), providerTaskId: calls.unknown ? null : "supplier-task", status: "processing", stage: calls.unknown ? "unknown_submission" : "queued", error: calls.unknown ? "Submission unconfirmed; check the KIE console." : null };
           if (calls.unknown) { await route.abort("internetdisconnected"); return; }
           body = job;
         }
@@ -60,7 +64,10 @@ async function open(page: Page, zh: boolean) {
   const expand = script.getByRole("button", { name: zh ? "展开完整脚本" : "Expand full script", exact: true });
   if (await expand.isVisible()) await expand.click();
   await script.getByRole("button", { name: zh ? "预览并生成长视频" : "Preview and generate video", exact: true }).click();
-  return page.getByRole("region", { name: zh ? "完整脚本生成长视频" : "Generate full-script video", exact: true });
+  const panel = page.getByRole("region", { name: zh ? "完整脚本生成长视频" : "Generate full-script video", exact: true });
+  const paymentSource = panel.getByLabel(zh ? "长视频费用来源" : "Video payment source", { exact: true });
+  if (await paymentSource.isVisible()) await paymentSource.selectOption("byok");
+  return panel;
 }
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) test(`script to 30-second video ${locale} ${width}`, async ({ page, context }) => {
   const zh = locale === "zh";
@@ -125,4 +132,26 @@ test("missing KIE key and timeline overflow do not create supplier tasks", async
   await panel.getByRole("button", { name: "更新提示词预览", exact: true }).click();
   await expect(panel.getByRole("alert")).toContainText("no truncation");
   expect(calls.submits).toBe(0);
+});
+
+for (const locale of ["zh","en"]) for (const width of [1440,390]) test(`platform credits and silent output ${locale} ${width}`, async ({page,context}) => {
+  const zh=locale === "zh"; await page.setViewportSize({width,height:1000});
+  await context.addCookies([{name:"NEXT_LOCALE",value:locale,domain:"localhost",path:"/"}]);
+  const calls=await fixture(page); const panel=await open(page,zh);
+  await panel.getByLabel(zh?"长视频费用来源":"Video payment source",{exact:true}).selectOption("platform");
+  await expect(panel.getByText(zh?"生成同步声音":"Generate synchronized audio",{exact:true})).toHaveCount(0);
+  await panel.getByRole("button",{name:zh?"生成提示词预览":"Preview prompt",exact:true}).click();
+  await expect(panel.getByText(/716 credits|本次 716 积分/)).toBeVisible();
+  const confirmation=panel.getByLabel(zh?"确认积分费用":"Confirm credit charges",{exact:true});
+  await confirmation.check();
+  await panel.getByLabel(zh?"长视频分辨率":"Video resolution",{exact:true}).selectOption("480p");
+  await expect(confirmation).not.toBeChecked(); await expect(confirmation).toBeDisabled();
+  await panel.getByRole("button",{name:zh?"更新提示词预览":"Update prompt preview",exact:true}).click();
+  await expect(panel.getByText(/319 credits|本次 319 积分/)).toBeVisible();
+  expect(calls.submits).toBe(0); await confirmation.check(); calls.result="success";
+  await panel.getByRole("button",{name:zh?"确认生成 30 秒视频":"Generate 30-second video",exact:true}).click();
+  await expect(panel.getByRole("link",{name:zh?"打开或下载生成视频":"Open or download video",exact:true})).toBeVisible();
+  expect(calls.submits).toBe(1); await page.reload();
+  const restored=await open(page,zh); await expect(restored.getByRole("link",{name:zh?"打开或下载生成视频":"Open or download video",exact:true})).toBeVisible();
+  expect(calls.submits).toBe(1);
 });

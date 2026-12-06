@@ -1,4 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { runCommercialTask } from "@/lib/billing/commercial-task-runner";
+import { wakeReconciliationWorker } from "@/lib/billing/reconciliation-worker";
+import { promptModerationHttpFailure } from "@/lib/safety/waffo-prompt-scan";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { scriptVideoSettingsSchema } from "@/lib/workflow/script-video-compiler";
@@ -9,12 +12,19 @@ export const maxDuration = 90;
 const headers = { "Cache-Control": "private, no-store" };
 const inputSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("preview"), versionId: z.string().uuid(), revision: z.number().int().positive(), settings: scriptVideoSettingsSchema,
-    language: z.enum(["zh", "en"]), editedPrompt: z.string().trim().min(1).max(20480).optional() }).strict(),
+    language: z.enum(["zh", "en"]), payer: z.enum(["platform", "byok"]).optional(), editedPrompt: z.string().trim().min(1).max(20480).optional() }).strict(),
   z.object({ action: z.literal("submit"), token: z.string().max(150000), confirmedCost: z.literal(true) }).strict(),
 ]);
 function failure(error: unknown) {
+  const moderation = promptModerationHttpFailure(error);
+  if (moderation) return NextResponse.json(moderation.body, { status: moderation.status, headers });
   const code = error instanceof Error ? error.message : "";
   const messages: Record<string, string> = {
+    INSUFFICIENT_COMMERCIAL_BALANCE: "积分余额不足，请充值或使用自带 KIE Key。 / Insufficient platform credits.",
+    COMMERCIAL_WALLET_UNDER_REVIEW: "账户权益待核对，暂不能使用积分生成。 / Account allowance is under review.",
+    COMMERCIAL_NOT_ENABLED: "平台积分生成暂不可用。 / Platform generation is unavailable.",
+    KIE_KEY_REQUIRED: "平台模型服务暂未配置，请稍后重试或使用自带 KIE Key。 / Platform model service is unavailable.",
+    QUOTE_EXPIRED: "积分报价已过期，请重新预览。 / Credit quote expired.",
     SCRIPT_VIDEO_TOO_LONG: "原脚本时间线超过目标时长，请调整脚本或使用逐镜头生成；不会截断脚本。 / The script exceeds the output duration.",
     SCRIPT_VIDEO_PROMPT_TOO_LONG: "提示词超过 20,480 字符，请精简脚本后重试；原稿已保留。 / Prompt exceeds 20,480 characters.",
     SCRIPT_VIDEO_REVIEW_LIMIT: "当前安全审核最多支持 10,000 字符，请精简生成提示词并重新预览；原稿已保留。 / Current safety review accepts up to 10,000 characters.",
@@ -30,7 +40,8 @@ function failure(error: unknown) {
     SCRIPT_VIDEO_SNAPSHOT_EXPIRED: "任务的脚本快照已按保留规则清理，请从生成历史查看结果。 / Script snapshot has expired.",
   };
   if (!messages[code]) return scriptError(error);
-  return NextResponse.json({ code, error: messages[code] }, { status: code === "SCRIPT_VIDEO_JOB_NOT_FOUND" ? 404 : code.includes("EXPIRED") || code.includes("LIMIT") ? 409 : 400, headers });
+  const status = code === "INSUFFICIENT_COMMERCIAL_BALANCE" ? 402 : code === "COMMERCIAL_WALLET_UNDER_REVIEW" || code === "COMMERCIAL_NOT_ENABLED" ? 403 : code === "KIE_KEY_REQUIRED" ? 503 : code === "SCRIPT_VIDEO_JOB_NOT_FOUND" ? 404 : code.includes("EXPIRED") || code.includes("LIMIT") ? 409 : 400;
+  return NextResponse.json({ code, error: messages[code] }, { status, headers });
 }
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -43,6 +54,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const result = input.action === "preview"
       ? await previewScriptVideo({ ...input, userId: session.user.id, projectId: id })
       : await submitScriptVideo(session.user.id, id, input.token);
+    if ("commercialTaskId" in result) {
+      if (["queued", "running", "review"].includes(result.stage)) after(async () => { await wakeReconciliationWorker("script_video_confirm"); });
+      if (result.stage === "queued") after(() => runCommercialTask(result.commercialTaskId));
+    }
     return NextResponse.json(result, { headers });
   } catch (error) { return failure(error); }
 }
@@ -53,6 +68,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!z.string().uuid().safeParse(generationId).success) return NextResponse.json({ error: "Invalid generation" }, { status: 400, headers });
   try {
     const { id } = await params;
-    return NextResponse.json(await readScriptVideoJob(session.user.id, id, generationId!), { headers });
+    const result = await readScriptVideoJob(session.user.id, id, generationId!);
+    if ("commercialTaskId" in result && result.stage === "queued") after(() => runCommercialTask(result.commercialTaskId));
+    return NextResponse.json(result, { headers });
   } catch (error) { return failure(error); }
 }
