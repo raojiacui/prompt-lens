@@ -22,14 +22,14 @@ const client = new PGlite();
 const testDb = drizzle(client, { schema });
 isolated.db = testDb;
 const userId = randomUUID();
-async function fixture() {
+async function fixture(withConcise = false) {
   const [project] = await testDb.insert(schema.projects).values({ userId, title: "完整故事" }).returning();
   const [version] = await testDb.insert(schema.projectVersions).values({ projectId: project.id, versionNumber: 1, label: "Original" }).returning();
   for (const [index, start, end] of [[1, 0.25, 2.75], [2, 4.12, 6.99]]) {
     const [scene] = await testDb.insert(schema.videoScenes).values({ projectId: project.id, sceneIndex: index, startTime: start, endTime: end, duration: end - start }).returning();
     await testDb.insert(schema.sceneVersions).values({ projectId: project.id, projectVersionId: version.id, originalSceneId: scene.id, sceneIndex: index,
       story: { summary: `镜头${index}的故事` }, visual: { sceneDescription: "白衣人物乘舟", characters: "白衣人物", camera: "平移" },
-      generationPrompt: "人物乘舟，衣袂飘动", duration: end - start });
+      generationPrompt: "人物乘舟，衣袂飘动", metadata: withConcise ? { fullScriptPrompt: "白衣人物乘舟。", fullScriptPromptSource: "人物乘舟，衣袂飘动" } : {}, duration: end - start });
   }
   const document = await readFullVideoScript(userId, project.id, version.id, true);
   return { projectId: project.id, versionId: version.id, document };
@@ -59,6 +59,19 @@ describe("Independent full video script with real isolated transactions", () => 
     const exported = exportFullVideoScript(f.document.content, "md", f.projectId, f.versionId, 1);
     expect(exported).toContain("00:04.120–00:06.990");
     expect(JSON.parse(exportFullVideoScript(f.document.content, "json", f.projectId, f.versionId, 1)).scenes).toHaveLength(2);
+  });
+  it("returns both script modules directly and preserves the detailed source after prompt edits", async () => {
+    const f = await fixture(true);
+    expect(f.document.analysisScript?.scenes[0].text).toBe("人物乘舟，衣袂飘动");
+    expect(f.document.content.scenes[0].text).toBe("白衣人物乘舟。");
+    const content = { ...f.document.content, scenes: f.document.content.scenes.map(s => ({ ...s, text: "用户编辑的生成提示词" })) };
+    await saveFullVideoScript({ userId, ...f, revision: 1, content });
+    const reloaded = await readFullVideoScript(userId, f.projectId, f.versionId, true);
+    expect(reloaded.content.scenes[0].text).toBe("用户编辑的生成提示词");
+    expect(reloaded.analysisScript).toEqual(f.document.analysisScript);
+    const metadata = (await testDb.select().from(schema.projectVersions).where(eq(schema.projectVersions.id, f.versionId)))[0].metadata as { fullVideoScript: Record<string, unknown> };
+    expect(metadata.fullVideoScript).not.toHaveProperty("analysisScript");
+    expect(requestProviderChat).not.toHaveBeenCalled();
   });
   it("isolates ownership, keeps source analysis unchanged and rejects stale writes and altered timing", async () => {
     const f = await fixture();

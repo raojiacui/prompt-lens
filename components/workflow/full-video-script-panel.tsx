@@ -106,6 +106,15 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
       {!draft ? <p className="py-8 text-center text-sm text-muted-foreground">{script.status === "loading" ? statuses.loading : text("脚本暂不可用", "Script unavailable")}</p> : <>
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_44px]">
           <div className="min-w-0 space-y-6" aria-label={text("完整脚本编辑器", "Full script editor")}>
+            {script.document?.analysisScript && <section aria-label={text("完整脚本正文", "Full script content")} className="space-y-4 rounded-lg border border-border p-4">
+              <h4 className="text-base font-semibold">{text("完整脚本", "Full script")}</h4>
+              <p className="whitespace-pre-line break-words text-sm leading-7">{script.document.analysisScript.summary}</p>
+              {script.document.analysisScript.scenes.map(scene => <div key={scene.id} className="border-t border-border pt-4">
+                <h5 className="mb-2 text-sm font-medium">{text("镜头", "Shot")} {scene.sceneIndex} · <span className="font-mono text-xs text-muted-foreground">{scriptTime(scene.startMs)} — {scriptTime(scene.endMs)}</span></h5>
+                <p className="whitespace-pre-line break-words text-sm leading-7">{cleanGenerationPrompt(scene.text)}</p>
+              </div>)}
+            </section>}
+            <h4 className="text-base font-semibold">{text("生成提示词", "Generation prompts")}</h4>
             <div>
               <ScriptField label={text("故事概述", "Story overview")} value={draft.summary} disabled={script.busy} onChange={value => editField("summary", value)} />
               {!draft.summary.trim() && storyOverview.trim() && <button type="button" className="mt-1 min-h-9 px-2 text-xs text-primary hover:underline disabled:opacity-40" disabled={script.busy} onClick={() => editField("summary", storyOverview)}>{text("加入已有整片解读", "Add existing video interpretation")}</button>}
@@ -163,10 +172,6 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
             <Button type="button" variant="ghost" size="sm" disabled={script.busy || script.dirty || !script.document?.history.length} onClick={() => void script.apply("undo")}><Undo2 className="mr-1.5 h-3.5 w-3.5" />{text("恢复上一修订", "Restore previous revision")}</Button>
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-            <Button type="button" variant="outline" size="sm" disabled={script.busy || Boolean(script.pending)} onClick={() => {
-              setScope("all"); setSceneIds([]);
-              setInstruction(text("先保留或整理一段连贯的故事概述，说明主体经历了什么、事情如何推进及实际结尾，不补造剧情。随后将每镜头精炼成一段生成提示词，按景别与运镜、主体、动作过程、环境、光线与实际风格组织；删除分析报告、声音和剪辑字段尾注及重复描述，保留原始时间、关键道具、动作顺序及有依据的对白和声音。不要默认添加电影级镜头或电影感。", "Keep or rewrite a coherent story overview describing the subject, event progression and observed ending without inventing a plot. Then refine each shot into one generation paragraph: cinematography, subject, sequential action, context, and observed lighting/style. Remove reports, serialized audio/editing notes and repetition; preserve timing, props, action order and supported dialogue/sound. Do not default to cinematic styling."));
-            }}>{text("精炼为生成提示词", "Refine into generation prompts")}</Button>
             <select aria-label={text("脚本改写范围", "Script rewrite scope")} value={scope} disabled={script.busy || Boolean(script.pending)} onChange={event => setScope(event.target.value === "selected" ? "selected" : "all")} className="min-h-10 max-w-full rounded-lg border border-border bg-background px-2 text-sm">
               <option value="all">{text("整篇脚本", "Whole script")}</option><option value="selected">{text("指定镜头", "Selected scenes")}</option>
             </select>

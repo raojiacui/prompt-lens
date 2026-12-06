@@ -27,6 +27,7 @@ async function fixture(page: Page, locale: string, timed = false, emptyStory = f
     scenes: [{ id: firstId, sceneIndex: 1, startMs: 250, endMs: 2750, text: timed ? (locale === "zh" ? "平视中景，镜头沿木舟侧面缓慢跟随，白衣人物右手轻划水面，涟漪向后散开。远山映在湖面，阴天柔光，自然纪实色彩，伴随轻微水声。" : "Eye-level medium shot tracking beside a wooden boat. A person in white trails their right hand through the water, leaving ripples behind. Distant hills reflect in the lake under soft overcast light, natural documentary colors and gentle water sounds.") : `${summary}\n${"Camera follows the boat. ".repeat(8)}` }, { id: secondId, sceneIndex: 2, startMs: 4120, endMs: 6990, text: timed && locale === "zh" ? "切至船后方远景，同一白衣人物抬起右手放回膝上，木舟继续向远处宫殿驶去。镜头缓慢拉远，延续阴天柔光、人物服装与水面声。" : "The camera reveals a distant palace." }],
   } };
   const calls = { reads: 0, saves: [] as Record<string, unknown>[], rewrites: [] as Record<string, unknown>[], conflict: false, offline: false, delaySaveMs: 0, unknownRewrite: false };
+  document.analysisScript = structuredClone(document.content);
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url()); const path = url.pathname;
     let body: unknown = {};
@@ -58,7 +59,7 @@ async function fixture(page: Page, locale: string, timed = false, emptyStory = f
           history: [...document.history, old] };
         body = document;
       } else if (url.searchParams.has("format")) {
-        await route.fulfill({ contentType: "text/plain", headers: { "Content-Disposition": 'attachment; filename="script.txt"' }, body: exportFullVideoScript(document.content, "txt", projectId, versionId, document.revision) }); return;
+        await route.fulfill({ contentType: "text/plain", headers: { "Content-Disposition": 'attachment; filename="script.txt"' }, body: exportFullVideoScript(document.content, "txt", projectId, versionId, document.revision, document.analysisScript) }); return;
       } else { calls.reads++; body = document; }
     }
     await route.fulfill({ json: body });
@@ -75,7 +76,7 @@ async function open(page: Page, locale: string) {
 }
 
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
-  test(`timed prompt copy, export and explicit refinement ${locale} ${width}`, async ({ page, context }) => {
+  test(`inline scripts, prompt copy and combined export ${locale} ${width}`, async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await context.addCookies([{ name: "NEXT_LOCALE", value: locale, domain: "localhost", path: "/" }]);
     await page.setViewportSize({ width, height: 1000 });
@@ -97,9 +98,13 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     const downloading = page.waitForEvent("download");
     await panel.getByRole("button", { name: locale === "zh" ? "纯文本 (.txt)" : "Plain text (.txt)", exact: true }).click();
     // The Windows clipboard converts LF to CRLF without changing prompt content.
-    expect((await readFile((await (await downloading).path())!, "utf8")).replace(/\r\n/g, "\n").trimEnd()).toBe(copied.replace(/\r\n/g, "\n"));
-    await panel.getByRole("button", { name: locale === "zh" ? "精炼为生成提示词" : "Refine into generation prompts", exact: true }).click();
-    await expect(panel.getByLabel(locale === "zh" ? "完整脚本 AI 改写要求" : "Full script AI rewrite instructions")).toHaveValue(locale === "zh" ? /故事概述/ : /story overview/);
+    const downloaded = (await readFile((await (await downloading).path())!, "utf8")).replace(/\r\n/g, "\n");
+    expect(downloaded).toContain(copied.replace(/\r\n/g, "\n"));
+    expect(downloaded).toContain(locale === "zh" ? "完整脚本" : "Full script");
+    expect(downloaded).toContain(locale === "zh" ? "生成提示词" : "Generation prompts");
+    await expect(panel.getByRole("region", { name: locale === "zh" ? "完整脚本正文" : "Full script content", exact: true })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: locale === "zh" ? "生成提示词" : "Generation prompts", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: locale === "zh" ? "精炼为生成提示词" : "Refine into generation prompts", exact: true })).toHaveCount(0);
     expect(calls.rewrites).toHaveLength(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await panel.getByRole("button", { name: locale === "zh" ? "收起完整脚本" : "Collapse full script", exact: true }).click();

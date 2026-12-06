@@ -25,7 +25,6 @@ export async function readFullVideoScript(userId: string, projectId: string, ver
   const version = bundle.versions.find(v => v.id === versionId);
   if (!version) throw new Error("SCRIPT_NOT_FOUND");
   const existing = storedScript(version.metadata);
-  if (existing) return existing;
   const versions = bundle.allSceneVersions.filter(v => v.projectVersionId === versionId)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const latest = versions.filter((v, index) => versions.findIndex(other => other.originalSceneId === v.originalSceneId) === index);
@@ -37,7 +36,11 @@ export async function readFullVideoScript(userId: string, projectId: string, ver
   const content = buildFullVideoScript(bundle.project.title, bundle.scenes, latest.map(v => ({
     originalSceneId: v.originalSceneId, generationPrompt: v.generationPrompt, metadata: v.metadata as Record<string, unknown>,
   })), zh, story);
-  return db.transaction(async tx => {
+  const analysisScript = buildFullVideoScript(bundle.project.title, bundle.scenes, latest.map(v => ({
+    originalSceneId: v.originalSceneId, generationPrompt: v.generationPrompt, metadata: v.metadata as Record<string, unknown>,
+  })), zh, story, false);
+  if (existing) return { ...existing, analysisScript };
+  const document = await db.transaction(async tx => {
     const row = await lockedScriptVersion(tx, userId, projectId, versionId);
     const saved = storedScript(row.metadata);
     if (saved) return saved;
@@ -48,6 +51,7 @@ export async function readFullVideoScript(userId: string, projectId: string, ver
     await writeScript(tx, row, document);
     return document;
   });
+  return { ...document, analysisScript };
 }
 
 export async function saveFullVideoScript(input: { userId: string; projectId: string; versionId: string; revision: number; content?: FullVideoScript; candidateId?: string; undo?: boolean }) {

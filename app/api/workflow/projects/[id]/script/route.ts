@@ -19,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (format) {
       if (!["md", "txt", "json"].includes(format)) return NextResponse.json({ error: "Invalid format" }, { status: 400, headers });
       if (Number(request.nextUrl.searchParams.get("revision")) !== document.revision) throw new Error("SCRIPT_CONFLICT");
-      return new NextResponse(exportFullVideoScript(document.content, format as "md" | "txt" | "json", id, versionId!, document.revision), {
+      return new NextResponse(exportFullVideoScript(document.content, format as "md" | "txt" | "json", id, versionId!, document.revision, document.analysisScript), {
         headers: { ...headers, "Content-Type": format === "json" ? "application/json; charset=utf-8" : "text/plain; charset=utf-8",
           "Content-Disposition": `attachment; filename="full-video-script-r${document.revision}.${format}"`, "X-Content-Type-Options": "nosniff" },
       });

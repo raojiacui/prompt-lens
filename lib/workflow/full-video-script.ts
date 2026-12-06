@@ -16,13 +16,13 @@ export const scriptContentSchema = z.object({
 export type FullVideoScript = z.infer<typeof scriptContentSchema>;
 export type ScriptRevision = { revision: number; content: FullVideoScript; savedAt: string };
 export type ScriptCandidate = { requestId: string; fingerprint: string; sourceRevision: number; content: FullVideoScript; sceneIds: string[] };
-export type ScriptDocument = ScriptRevision & { history: ScriptRevision[]; candidates: ScriptCandidate[]; expiresAt?: string; pending?: { taskKey: string; until: number } };
+export type ScriptDocument = ScriptRevision & { history: ScriptRevision[]; candidates: ScriptCandidate[]; expiresAt?: string; pending?: { taskKey: string; until: number }; analysisScript?: FullVideoScript };
 
 type SourceScene = { id: string; sceneIndex: number; startTime: number; endTime: number };
 type SourceVersion = {
   originalSceneId: string; generationPrompt: string; metadata?: Record<string, unknown>;
 };
-export function buildFullVideoScript(title: string, scenes: SourceScene[], versions: SourceVersion[], zh: boolean, storyOverview = ""): FullVideoScript {
+export function buildFullVideoScript(title: string, scenes: SourceScene[], versions: SourceVersion[], zh: boolean, storyOverview = "", preferConcise = true): FullVideoScript {
   const label = (cn: string, en: string) => zh ? cn : en;
   return scriptContentSchema.parse({
     format: "timed-prompts", title, summary: storyOverview.trim(), globalStyle: "", characters: "", continuityNotes: "",
@@ -34,7 +34,7 @@ export function buildFullVideoScript(title: string, scenes: SourceScene[], versi
       const current = v?.metadata?.fullScriptPromptSource === v?.generationPrompt;
       return { id: scene.id, sceneIndex: scene.sceneIndex, startMs: Math.round(scene.startTime * 1000), endMs: Math.round(scene.endTime * 1000),
         text: partial ? label("此镜头分析未完成，暂无可靠脚本。", "Analysis is incomplete; no reliable script is available.")
-          : current && typeof concise === "string" && concise.trim() ? cleanGenerationPrompt(concise) || detailed : detailed };
+          : preferConcise && current && typeof concise === "string" && concise.trim() ? cleanGenerationPrompt(concise) || detailed : detailed };
     }),
   });
 }
@@ -67,7 +67,9 @@ export function fullVideoScriptPrompt(content: FullVideoScript, zh = /[\u4e00-\u
   return [...context, ...content.scenes.map(s => `${label("镜头", "Shot")} ${s.sceneIndex}｜${scriptTime(s.startMs)}–${scriptTime(s.endMs)}\n${cleanGenerationPrompt(s.text)}`)].join("\n\n");
 }
 
-export function exportFullVideoScript(content: FullVideoScript, format: "md" | "txt" | "json", projectId: string, projectVersionId: string, revision: number) {
-  if (format === "json") return JSON.stringify({ projectId, sourceProjectVersionId: projectVersionId, revision, ...content }, null, 2);
-  return fullVideoScriptPrompt(content) + "\n";
+export function exportFullVideoScript(content: FullVideoScript, format: "md" | "txt" | "json", projectId: string, projectVersionId: string, revision: number, analysisScript?: FullVideoScript) {
+  if (format === "json") return JSON.stringify({ projectId, sourceProjectVersionId: projectVersionId, revision, ...content, ...(analysisScript ? { analysisScript } : {}) }, null, 2);
+  if (!analysisScript) return fullVideoScriptPrompt(content) + "\n";
+  const zh = /[\u4e00-\u9fff]/u.test(content.summary + content.scenes.map(s => s.text).join(""));
+  return `${zh ? "完整脚本" : "Full script"}\n\n${fullVideoScriptPrompt(analysisScript, zh)}\n\n${zh ? "生成提示词" : "Generation prompts"}\n\n${fullVideoScriptPrompt(content, zh)}\n`;
 }

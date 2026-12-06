@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFullVideoScript, fullVideoScriptPrompt, scriptContentSchema } from "@/lib/workflow/full-video-script";
+import { buildFullVideoScript, exportFullVideoScript, fullVideoScriptPrompt, scriptContentSchema } from "@/lib/workflow/full-video-script";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const scenes = [{ id, sceneIndex: 1, startTime: 0.123, endTime: 5.678 }];
@@ -7,6 +7,21 @@ const version = { originalSceneId: id, sceneIndex: 1, story: { summary: "报告�
   audio: {}, transition: {}, generationPrompt: "手持中景，人物拿起杯子。\n\n画面与环境: 厨房，自然日光。" };
 
 describe("concise timed full-script format", () => {
+  it("keeps detailed and concise scripts together in one download", () => {
+    const input = [{ ...version, metadata: { fullScriptPrompt: "人物拿起白瓷杯。", fullScriptPromptSource: version.generationPrompt } }];
+    const concise = buildFullVideoScript("厨房", scenes, input, true, "人物走进厨房，拿起杯子。");
+    const detailed = buildFullVideoScript("厨房", scenes, input, true, concise.summary, false);
+    expect(detailed.scenes[0].text).toBe(version.generationPrompt);
+    expect(concise.scenes[0].text).toBe("人物拿起白瓷杯。");
+    for (const format of ["md", "txt"] as const) {
+      const file = exportFullVideoScript(concise, format, "project", "version", 1, detailed);
+      expect(file.indexOf("完整脚本")).toBeLessThan(file.indexOf("生成提示词"));
+      expect(file).toContain(version.generationPrompt);
+      expect(file).toContain(concise.scenes[0].text);
+      expect(file.match(/00:00.123–00:05.678/g)).toHaveLength(2);
+    }
+    expect(JSON.parse(exportFullVideoScript(concise, "json", "project", "version", 1, detailed))).toMatchObject({ analysisScript: detailed, scenes: concise.scenes });
+  });
   it("prefers the concise paragraph tied to the current detailed prompt without concatenating analysis", () => {
     const concise = "手持中景，蓝衣人物从厨房桌上拿起白瓷杯，抬至胸前。自然日光，手机随拍。";
     const script = buildFullVideoScript("厨房", scenes, [{ ...version, metadata: { fullScriptPrompt: concise, fullScriptPromptSource: version.generationPrompt } }], true);

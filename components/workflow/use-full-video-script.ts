@@ -23,7 +23,12 @@ export function useFullVideoScript(projectId: string, versionId: string, languag
   const actionLock = useRef(false);
   const loaded = useRef(false);
   const active = useRef(true);
-  const update = useCallback((next: State) => { stateRef.current = next; if (active.current) setState(next); }, []);
+  const update = useCallback((next: State) => {
+    if (next.document && !next.document.analysisScript && stateRef.current.document?.analysisScript) {
+      next = { ...next, document: { ...next.document, analysisScript: stateRef.current.document.analysisScript } };
+    }
+    stateRef.current = next; if (active.current) setState(next);
+  }, []);
   const message = (zh: string, en: string) => language === "zh" ? zh : en;
 
   function store(key: string, value: unknown) {
