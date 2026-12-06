@@ -43,6 +43,8 @@ it("rejects stale automatic workers but preserves explicit whole-video analysis"
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ metadata: {} })));
   await expect(commercialMediaRequest("https://storage.example/video", { mode: "preview", automaticSplit: true })).rejects.toThrow("SCENE_DETECTION_FAILED");
   await expect(commercialMediaRequest("https://storage.example/video", { mode: "preview", automaticSplit: false })).resolves.toEqual({ metadata: {} });
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ metadata: { sceneDetection: { revision: "content-scenes-v3" } } })));
+  await expect(commercialMediaRequest("https://storage.example/video", { mode: "preview", automaticSplit: true })).rejects.toThrow("SCENE_DETECTION_FAILED");
   const payload = { metadata: { sceneDetection: { revision: SCENE_PREVIEW_REVISION } } };
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(payload)));
   await expect(commercialMediaRequest("https://storage.example/video", { mode: "preview", automaticSplit: true })).resolves.toEqual(payload);
