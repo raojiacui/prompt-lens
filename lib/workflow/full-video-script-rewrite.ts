@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { requestProviderChat } from "@/lib/ai/provider-client";
+import { DEFAULT_KIE_CHAT_MODEL } from "@/lib/ai/kie-client";
 import type { UserProvider } from "@/lib/ai/providers";
 import { reserveCommercialTask, settleCommercialTask, settleCommercialTaskInTransaction } from "@/lib/billing/commercial-wallet";
 import { recoverExpiredCommercialRewrites } from "@/lib/billing/rewrite-recovery";
@@ -91,7 +92,7 @@ export async function generateScriptCandidate(source: FullVideoScript, input: {
     if (remaining <= 0) throw new ScriptRewriteFailure("SCRIPT_REWRITE_TIMEOUT", stage);
     let response: string;
     try {
-      response = await requestProviderChat({ provider: input.provider, apiKey: input.apiKey, modelId: "gemini-3-8-flash-openai",
+      response = await requestProviderChat({ provider: input.provider, apiKey: input.apiKey, modelId: DEFAULT_KIE_CHAT_MODEL,
         timeoutMs: Math.min(remaining, 180000), messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify(value) }] });
     } catch (error) {
       const timedOut = (error instanceof Error && /timeout|timed out|abort/i.test(error.name + " " + error.message)) || Date.now() >= deadline;

@@ -42,7 +42,7 @@ export async function POST(
         userId: session.user.id, projectId: id, sceneVersionId, instruction,
         currentPrompt: typeof body?.currentPrompt === "string" && body.currentPrompt.trim() ? body.currentPrompt.trim() : undefined,
         outputLanguage: isLocale(body?.outputLanguage) ? body.outputLanguage : defaultLocale,
-        modelMode: "manual", modelId: "analysis-gemini-3-8-flash", modelPriority: "balanced",
+        modelMode: "manual", modelId: "analysis-deepseek-v4-1-flash", modelPriority: "balanced",
         analysisProvider: credential?.provider || "kie", analysisApiKey: key,
         rewriteKeySource: payer === "included" ? "platform" : "user",
         allowPlatformKeyForRewrite: payer === "included",
@@ -86,7 +86,7 @@ export async function POST(
       instruction,
       currentPrompt: typeof body?.currentPrompt === "string" && body.currentPrompt.trim() ? body.currentPrompt.trim() : undefined,
       outputLanguage: isLocale(body?.outputLanguage) ? body.outputLanguage : defaultLocale,
-      allowPlatformKeyForRewrite: keyAccess.source === "platform_admin" || keyAccess.source === "platform_paid",
+      allowPlatformKeyForRewrite: keyAccess.source === "platform_paid",
       analysisProvider: keyAccess.provider, analysisApiKey: keyAccess.apiKey,
       ...modelSelection,
     });

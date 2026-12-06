@@ -49,6 +49,31 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const width of [1440, 390]) {
+  test(`English partner announcement at ${width}px`, async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await context.addCookies([{ name: "NEXT_LOCALE", value: "en", domain: new URL(baseURL!).hostname, path: "/" }]);
+    await page.goto("/");
+    const banner = page.getByRole("complementary");
+    await expect(banner.getByText(/200\+ genuine models/)).toBeVisible();
+    await expect(banner.getByRole("link", { name: /Infistar/ })).toHaveAttribute("href", registration);
+    expect(await banner.innerText()).not.toMatch(/\p{Script=Han}/u);
+    if (width === 1440) {
+      const marks = await banner.locator('img').evaluateAll(images => images.map(img => {
+        const bounds = img.getBoundingClientRect();
+        return bounds.y + bounds.height / 2;
+      }));
+      expect(marks).toHaveLength(3);
+      expect(Math.max(...marks) - Math.min(...marks)).toBeLessThanOrEqual(2);
+      for (const link of await banner.getByRole("link").all()) {
+        expect((await link.boundingBox())!.height).toBeLessThanOrEqual(22);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `tmp/infistar/english-announcement-${width}.png` });
+  });
+}
+
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
   test(`provider settings ${locale} at ${width}px`, async ({ page, context }) => {
     const zh = locale === "zh";
@@ -73,7 +98,14 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
         : path === "/api/credits/me" ? { balance: 0, mode: "byok", hasUserApiKey: true, byokProvider: preferredProvider, commercial: { credits: 0 } } : {} });
     });
     await page.goto("/dashboard?tab=settings");
-    await expect(page.getByRole("heading", { name: /^(无限星河 Infistar|KIE)$/ })).toHaveText(["无限星河 Infistar", "KIE"]);
+    await expect(page.getByRole("heading", { name: /^(无限星河 Infistar|Infistar|KIE)$/ })).toHaveText([zh ? "无限星河 Infistar" : "Infistar", "KIE"]);
+    if (!zh) {
+      await expect(page.getByText("✅ Official upstreams, 100% genuine & verifiable", { exact: true })).toBeVisible();
+      await expect(page.getByText("⚡ 1,000+ redundant routes with auto failover", { exact: true })).toBeVisible();
+      await expect(page.getByText("🧩 200+ models from 16 brands under one key", { exact: true })).toBeVisible();
+      await expect(page.getByText("🏆 Recommended by 100+ top OSS (up to 100k+ stars)", { exact: true })).toBeVisible();
+      expect(await page.locator("main").innerText()).not.toMatch(/\p{Script=Han}/u);
+    }
     for (const filename of ["infistar-logo", "kie-logo", "mozhenzhen-logo"]) {
       const logo = page.locator(`img[src*="${filename}"]`);
       await expect(logo).toBeVisible();
@@ -81,8 +113,8 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     }
     const recommended = page.getByText(zh ? "推荐" : "Recommended", { exact: true });
     await expect(recommended).toHaveCount(1);
-    await expect(recommended.locator("..").getByRole("heading", { name: "无限星河 Infistar" })).toBeVisible();
-    await expect(page.locator(`a[href="${registration}"]`)).toHaveCount(1);
+    await expect(recommended.locator("..").getByRole("heading", { name: zh ? "无限星河 Infistar" : "Infistar" })).toBeVisible();
+    await expect(page.locator(`a[href="${registration}"]`)).toHaveCount(2);
     await expect(page.locator(`a[href="${kieRegistration}"]`)).toHaveText(zh ? "专属注册 · 领取 80 积分体验额度" : "Register via PromptLens · Claim 80 trial credits");
     await expect(page.locator(`a[href="${verification}"]`)).toHaveAttribute("target", "_blank");
     await page.getByPlaceholder(zh ? "输入 Infistar API Key" : "Enter your Infistar API key").fill("sk-fake-test-key-not-real-1234");

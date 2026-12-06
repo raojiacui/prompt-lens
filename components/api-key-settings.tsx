@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Check, KeyRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ type ApiKey = { id: string; provider: UserProvider; isActive: boolean; apiKey: s
 type Notice = { type: "success" | "error"; text: string };
 
 export function ApiKeySettings() {
+  const locale = useLocale();
   const t = useTranslations("settings");
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -57,7 +58,7 @@ export function ApiKeySettings() {
     {USER_PROVIDERS.map(provider => {
       const saved = keys.filter(key => key.provider === provider);
       const key = saved[0]; const current = preferred === provider;
-      const name = provider === "infistar" ? "无限星河 Infistar" : "KIE";
+      const name = provider === "infistar" ? (locale === "en" ? "Infistar" : "无限星河 Infistar") : "KIE";
       const notice = notices[provider];
       return <Card key={provider} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
         <CardHeader className="gap-3">
@@ -65,7 +66,25 @@ export function ApiKeySettings() {
             <div className="flex flex-wrap items-center gap-3"><Image src={provider === "infistar" ? "/partners/infistar-logo.jpg" : "/partners/kie-logo.png"} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
-          <CardDescription className="leading-6">{t(provider === "infistar" ? "infistarDesc" : "kieDesc")}</CardDescription>
+          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}</CardDescription>}
+          {provider === "infistar" && (
+            <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
+              <p><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-[var(--color-accent-orange)] hover:underline">{t("infistarBrand")}</a>{t("infistarDesc")}</p>
+              <p>{t("infistarPricing")}</p>
+              {locale === "en" && <>
+                <p>{t("infistarUpstreams")}</p>
+                <p>{t("infistarRoutes")}</p>
+                <p>{t("infistarModels")}</p>
+                <p>{t("infistarOss")}</p>
+              </>}
+              <p>{t("infistarCoding")}</p>
+              <p>{t("infistarGift")}</p>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <a href="https://doc.infistar.cc/client-integrations/claude-code" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarClaudeTutorial")}<ArrowUpRight size={15} /></a>
+                <a href="https://doc.infistar.cc/client-integrations/codex" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--color-accent-orange)] hover:underline">{t("infistarCodexTutorial")}<ArrowUpRight size={15} /></a>
+              </div>
+            </div>
+          )}
           <a href={provider === "infistar" ? INFISTAR_REGISTRATION_URL : KIE_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-[var(--color-accent-orange)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t(provider === "infistar" ? "infistarRegister" : "kieRegister")}<ArrowUpRight size={15} /></a>
         </CardHeader>
         <CardContent className="space-y-4">

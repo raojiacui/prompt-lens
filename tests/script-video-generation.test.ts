@@ -34,7 +34,7 @@ async function fixture() {
 }
 describe("signed script-video previews and durable BYOK submissions", () => {
   beforeAll(async () => {
-    await client.exec('CREATE TABLE "user" (id uuid PRIMARY KEY, email text, banned boolean, is_anonymous boolean default false);');
+    await client.exec('CREATE TABLE "user" (id uuid PRIMARY KEY, email text, email_verified boolean default false, banned boolean, is_anonymous boolean default false);');
     for (const migration of ["0005_v2_workflow", "0008_payment_orders", "0010_commercial_wallets", "0011_commercial_purchase_lots", "0028_expiring_admin_entitlements", "0002_video_generation", "0006_generation_workflow_links", "0012_commercial_tasks"]) await client.exec(readFileSync(`drizzle/${migration}.sql`, "utf8"));
     await client.exec("ALTER TABLE video_generation ADD COLUMN IF NOT EXISTS provider varchar(20) NOT NULL DEFAULT 'kie'");
     await client.query('INSERT INTO "user" (id) VALUES ($1)', [userId]);
