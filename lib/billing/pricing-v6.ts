@@ -92,7 +92,7 @@ export type GenerationPriceInput = {
   referenceVideoSeconds?: number;
 };
 
-export const GENERATION_PRICING_VERSION = "2026-10-05-generation-v5";
+export const GENERATION_PRICING_VERSION = "2026-12-06-generation-v6";
 
 // Keep the pre-repricing generation quote basis fixed (139 CNY / 1,500 credits).
 // Package prices can rise for payment fees without silently reducing generation-credit quotes.
@@ -107,6 +107,11 @@ export function estimateGeneration(input: GenerationPriceInput) {
   let microUsdPerSecond = 0;
   let flatMicroUsd = 0;
   const { modelId, resolution, audio } = input;
+  // KIE model price card verified 2026-12-06. Text only; no reference-video
+  // discounts or top-up bonuses. The published rate includes optional audio.
+  if (modelId === "bytedance/seedance-2-5" && seconds >= 4 && seconds <= 30 && reference === undefined) {
+    microUsdPerSecond = ({ "480p": 140000, "720p": 315000, "1080p": 790000 } as Record<string, number>)[resolution] || 0;
+  }
   if (["veo3_lite", "veo3_fast", "veo3"].includes(modelId) && [4, 6, 8].includes(seconds) && reference === undefined) {
     const rates: Record<string, Record<string, number>> = {
       veo3_lite: { "720p": 150000, "1080p": 175000, "4k": 750000 },

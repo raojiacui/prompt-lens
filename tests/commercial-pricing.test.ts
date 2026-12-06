@@ -98,7 +98,7 @@ describe("V6 commercial pricing", () => {
     ["bytedance/seedance-2-fast", "720p", 7, false, 68],
   ] as const)("estimates %s %s %is", (modelId, resolution, durationSeconds, audio, expected) => {
     const quote = estimateGeneration({ modelId, resolution, durationSeconds, audio });
-    expect(quote).toMatchObject({ credits: expected, adapterVerified: false, version: "2026-10-05-generation-v5" });
+    expect(quote).toMatchObject({ credits: expected, adapterVerified: false, version: "2026-12-06-generation-v6" });
     const budgetMicroCny = BigInt(quote.microUsd) * 7n + 150000n;
     for (const pack of COMMERCIAL_PACKAGES) {
       expect(BigInt(quote.credits) * BigInt(pack.priceCents) * 10000n >= budgetMicroCny * BigInt(pack.credits)).toBe(true);
@@ -121,3 +121,11 @@ describe("V6 commercial pricing", () => {
     expect(() => estimateGeneration({ modelId: "wan/2-7-videoedit", resolution: "720p", durationSeconds: 12, referenceVideoSeconds: 12, audio: false })).toThrow();
   });
 });
+
+for (const [resolution, credits, microUsd] of [["480p",319,4200000],["720p",716,9450000],["1080p",1792,23700000]] as const) {
+  it(`quotes Seedance 2.5 30s ${resolution} using verified text-only rates`, () => {
+    for (const audio of [false,true]) expect(estimateGeneration({modelId:"bytedance/seedance-2-5",resolution,durationSeconds:30,audio})).toMatchObject({credits,microUsd});
+    expect(() => estimateGeneration({modelId:"bytedance/seedance-2-5",resolution,durationSeconds:31,audio:false})).toThrow("MODEL_PRICE_UNVERIFIED");
+    expect(() => estimateGeneration({modelId:"bytedance/seedance-2-5",resolution,durationSeconds:30,audio:false,referenceVideoSeconds:5})).toThrow("MODEL_PRICE_UNVERIFIED");
+  });
+}
