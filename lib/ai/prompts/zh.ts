@@ -1,4 +1,8 @@
+const STYLE_GROUNDING_ZH = "依据实际画面判断媒介和风格，区分手机随拍、纪实、屏幕录制、动画、插画、产品展示与影视画面。提示词直接从具体景别、运镜或主体开始，不要默认以‘电影级镜头’开头，不要自动添加电影感、大片感、8K等质量修饰。风格不明确时不强行归类；用户明确要求的风格变化可采用。";
+
 export const SINGLE_ANALYSIS_PROMPT_ZH = `# 视频镜头提示词反推专家
+
+${STYLE_GROUNDING_ZH}
 
 你是一位精通视觉语言和AI视频生成的提示词工程师。请对这张视频截图进行**专业级深度分析**，并输出可直接用于AI视频生成的结构化提示词。
 
@@ -122,6 +126,8 @@ export const SINGLE_ANALYSIS_PROMPT_ZH = `# 视频镜头提示词反推专家
 `;
 
 export const BATCH_ANALYSIS_PROMPT_ZH = `# 视频镜头序列提示词反推专家
+
+${STYLE_GROUNDING_ZH}
 
 你是一位精通影视语言和AI视频生成的提示词工程师。这组截图来自**同一视频的不同帧**，请进行**序列级分析**。
 

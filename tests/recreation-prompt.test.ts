@@ -21,10 +21,21 @@ describe("complete generation prompt", () => {
   it("formats structured visual constraints without JSON or language switching", () => {
     expect(buildRecreationPrompt({ generationPrompt: "A tracking shot.", visual: { camera: { movement: "slow dolly", framing: "wide angle" } } })).toBe("A tracking shot.\n\nCamera and composition: movement: slow dolly; framing: wide angle");
   });
-  it("preserves spoken lines, timing and audio in the final prompt", () => {
-    const prompt = buildRecreationPrompt({ ...scene, dialogue: [{ start: 0, end: 2, text: "你好" }], audio: { music: "轻柔钢琴" }, transition: { out: "淡出" } });
+  it("preserves actual spoken lines and natural-language sound without appending raw audio or editing records", () => {
+    const prompt = buildRecreationPrompt({ ...scene, generationPrompt: "男子走过长廊，轻柔钢琴伴奏，画面淡出。", dialogue: [{ start: 0, end: 2, text: "你好" }], audio: { music: "轻柔钢琴" }, transition: { out: "淡出" } });
     expect(prompt).toContain("start: 0; end: 2; text: 你好");
     expect(prompt).toContain("轻柔钢琴");
     expect(prompt).toContain("淡出");
+    expect(prompt).not.toContain("声音:");
+    expect(prompt).not.toContain("节奏与转场:");
+  });
+  it("omits missing sound and low-value edit metadata in new prompts", () => {
+    const prompt = buildRecreationPrompt({ ...scene, audio: { transcript: "无", soundStyle: "未知" }, transition: { editing: { pacing: "缓慢", techniques: "硬切" } } });
+    expect(prompt).not.toMatch(/transcript|soundStyle|editing|pacing|techniques|未知/);
+  });
+  it("cleans the known blocks in saved prompts without rewriting surrounding text or real dialogue", () => {
+    const body = '手机随拍，人物走过长廊，脚步声回荡。人物说：“声音未知也没关系。”';
+    const prompt = buildRecreationPrompt({ ...scene, generationPrompt: `${body}\n\n声音: transcript: 无; soundStyle: 未知\n\n节奏与转场: editing: pacing: 缓慢; techniques: 硬切`, metadata: { recreationPromptVersion: 1 } });
+    expect(prompt).toBe(body);
   });
 });

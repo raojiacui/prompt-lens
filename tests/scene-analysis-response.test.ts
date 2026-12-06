@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { analyzeSceneBlueprint, analyzeImageBlueprint } from "@/lib/workflow/scene-analysis";
+import { analyzeSceneBlueprint, analyzeImageBlueprint, buildStructuredVideoOverview } from "@/lib/workflow/scene-analysis";
 
 vi.mock("@/lib/byok/credentials", () => ({ getUserCredential: async () => ({ provider: "kie", apiKey: "test-key" }) }));
 vi.mock("@/lib/billing/platform-access", () => ({ getPlatformKieApiKey: () => "test-key" }));
@@ -20,6 +20,34 @@ function mock(value: unknown) {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe("scene analysis response compatibility", () => {
+  it("asks for a coherent factual whole-video story and preserves the final scene past the old 5000-character cutoff", async () => {
+    const narrative = "旅人登船穿过湖面，到达岸边后与同伴会合。";
+    const fetchMock = mock({ narrative });
+    const blueprint = { story: { summary: "旅人登船。".repeat(1100) }, visual: { subject: "旅人" }, generationPrompt: "旅人登船。", audio: {}, transition: {}, dialogue: [], narration: [], subtitle: [] };
+    const result = await buildStructuredVideoOverview({ ...input, sceneBlueprints: [blueprint, { ...blueprint, story: { summary: "最后在岸边与同伴会合。" } }] });
+    expect(result.narrative).toBe(narrative);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
+    expect(body.systemInstruction.parts[0].text).toContain("one coherent factual story");
+    expect(JSON.stringify(body)).toContain("最后在岸边与同伴会合。");
+  });
+  it("gets a separate concise script paragraph in the existing analysis call while retaining detailed output", async () => {
+    const fullScriptPrompt = "平视中近景，穿皮夹克的猫咪倚靠列车窗边，窗外景物向后掠过，暖黄色侧逆光。";
+    const fetchMock = mock({ ...response, fullScriptPrompt });
+    const result = await analyzeSceneBlueprint(input);
+    expect(result.metadata).toMatchObject({ fullScriptPrompt, fullScriptPromptSource: result.generationPrompt });
+    expect(result.generationPrompt).toContain(response.generationPrompt);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it.each([analyzeSceneBlueprint, analyzeImageBlueprint])("grounds style in the actual reference without rewriting saved cinematic evidence", async analyze => {
+    const fetchMock = mock(response);
+    const result = await analyze(input);
+    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
+    expect(body.systemInstruction.parts[0].text).toContain("Describe the observed medium and visual style");
+    expect(body.systemInstruction.parts[0].text).toContain("screen recording");
+    expect(result.generationPrompt).toContain(response.generationPrompt);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it("saves a valid image correction from the same response without another paid request", async () => {
     const failed = { story: { summary: "图片不可见" }, visual: { subject: "未知", sceneDescription: "参考图像无法打开" }, generationPrompt: "请重新上传图片。" };
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ candidates: [{ content: { parts: [{ text: "```json\n" + JSON.stringify(failed) + "\n```\n```json\n" + JSON.stringify(response) + "\n```" }] } }] }));

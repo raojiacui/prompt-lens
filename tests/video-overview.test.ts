@@ -7,9 +7,8 @@ const scene = (sceneIndex: number, summary: string) => ({ sceneIndex, story: { s
 describe("readable video interpretation", () => {
   it("replaces generic workflow text with ordered real scene descriptions", () => {
     const result = readableVideoOverview({ narrative: "The video is prepared as 8 editable scene blueprint units.", metadata: { secret: "hidden" }, editingRhythm: "Follow detected scene boundaries and preserve timing during remix/generation." }, [scene(2, "龙影消散。"), scene(1, "镜头 01 覆盖 0.0s-1.5s，生成前需要结合提取的视频片段或关键帧复核。")]);
-    expect(result.paragraphs).toEqual(["剑客站在龙影下。", "龙影消散。"]);
+    expect(result.paragraphs).toEqual(["剑客站在龙影下。 龙影消散。"]);
     expect(result.style).toBe("电影质感 冷色调");
-    expect(result.rhythm).toBe("缓慢沉重");
     expect(JSON.stringify(result)).not.toContain("hidden");
   });
   it("uses genuine whole-video narrative when available", () => {
@@ -17,7 +16,7 @@ describe("readable video interpretation", () => {
   });
   it("does not turn failed analysis placeholders into interpretation", () => {
     const result = readableVideoOverview({}, [{ ...scene(1, "不可用"), metadata: { analysisProvider: "fallback" } }]);
-    expect(result).toMatchObject({ paragraphs: [], style: "", rhythm: "", partial: true });
+    expect(result).toMatchObject({ paragraphs: [], style: "", partial: true });
   });
   it("filters template instructions from descriptions, style and rhythm", () => {
     const result = readableVideoOverview({}, [{
@@ -29,7 +28,7 @@ describe("readable video interpretation", () => {
       },
       transition: { editing: { pacing: "Describe cut speed, beat placement, and whether this is a fast cut, normal cut, or held shot." } },
     }]);
-    expect(result).toMatchObject({ paragraphs: [], style: "", rhythm: "" });
+    expect(result).toMatchObject({ paragraphs: [], style: "" });
   });
   it("keeps real descriptions in fields mixed with template sentences", () => {
     const result = readableVideoOverview({
@@ -37,7 +36,6 @@ describe("readable video interpretation", () => {
       editingRhythm: "Preserve original edit timing and scene duration. Slow cuts follow the character's steps.",
     }, []);
     expect(result.paragraphs).toEqual(["剑客站在龙影下。 龙影逐渐消散。"]);
-    expect(result.rhythm).toBe("Slow cuts follow the character's steps.");
   });
   it("falls back to a genuine story description and preserves English analysis", () => {
     const result = readableVideoOverview({ narrative: "N/A" }, [{
