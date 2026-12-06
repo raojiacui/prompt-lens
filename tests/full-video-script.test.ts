@@ -54,6 +54,7 @@ describe("Independent full video script with real isolated transactions", () => 
     expect(f.document.content.scenes.map(s => [s.startMs, s.endMs])).toEqual([[250, 2750], [4120, 6990]]);
     expect((await readFullVideoScript(userId, f.projectId, f.versionId, false)).content).toEqual(f.document.content);
     expect(requestProviderChat).not.toHaveBeenCalled();
+    expect(f.document.content.summary).toBe("镜头1的故事 镜头2的故事");
     const exported = exportFullVideoScript(f.document.content, "md", f.projectId, f.versionId, 1);
     expect(exported).toContain("00:04.120–00:06.990");
     expect(JSON.parse(exportFullVideoScript(f.document.content, "json", f.projectId, f.versionId, 1)).scenes).toHaveLength(2);
@@ -132,5 +133,13 @@ describe("Independent full video script with real isolated transactions", () => 
     expect(saved.content).toEqual(refined);
     expect(saved.content.scenes[0].text).toContain("白色杯子");
     expect((await saveFullVideoScript({ userId, ...f, revision: 2, undo: true })).content).toEqual(legacy.content);
+  });
+  it("releases a whole-script rewrite that discards an existing story instead of offering it as a candidate", async () => {
+    const f = await fixture();
+    const draft = { ...f.document.content, summary: "", scenes: f.document.content.scenes.map(s => ({ ...s, text: "新镜头提示词" })) };
+    vi.mocked(requestProviderChat).mockResolvedValueOnce(JSON.stringify(draft));
+    await expect(proposeScriptRewrite({ userId, ...f, revision: 1, requestId: randomUUID(), instruction: "精炼完整脚本", sceneIds: [], language: "zh", payer: "byok", provider: "kie", apiKey: "test" })).rejects.toThrow("SCRIPT_REWRITE_FAILED");
+    expect((await readFullVideoScript(userId, f.projectId, f.versionId, true)).content.summary).toBe(f.document.content.summary);
+    expect(vi.mocked(requestProviderChat)).toHaveBeenCalledTimes(1);
   });
 });

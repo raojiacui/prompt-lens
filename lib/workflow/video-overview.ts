@@ -48,12 +48,13 @@ export function readableVideoOverview(overview: Record<string, unknown>, scenes:
   const valid = [...scenes].sort((a, b) => a.sceneIndex - b.sceneIndex).filter(scene => scene.metadata?.analysisProvider !== "fallback");
   const nested = record(overview.video_summary || overview.videoSummary || overview.summary);
   const narrative = [overview.narrative, typeof overview.summary === "string" ? overview.summary : null, nested.summary, nested.narrative].map(meaningful).find(Boolean);
-  const paragraphs = narrative ? [narrative] : valid.map(scene => meaningful(scene.story.summary) || meaningful(scene.story.sceneDescription) || meaningful(scene.visual.sceneDescription)).filter(Boolean);
+  const events = [...new Set(valid.map(scene => meaningful(scene.story.summary) || meaningful(scene.story.sceneDescription) || meaningful(scene.visual.sceneDescription)).filter(Boolean))];
+  // Preserve known chronology without inventing motivations, causes or a new ending.
+  const paragraphs = narrative ? [narrative] : events.length ? [events.join(" ")] : [];
   const unique = (values: unknown[]) => [...new Set(values.map(meaningful).filter(Boolean))].slice(0, 3).join(" ");
   return {
     paragraphs: [...new Set(paragraphs)],
     style: unique(valid.flatMap(scene => [scene.visual.style, scene.visual.color])),
-    rhythm: meaningful(overview.editingRhythm) || unique(valid.map(scene => record(scene.transition.editing).pacing)),
     partial: valid.length < scenes.length,
   };
 }

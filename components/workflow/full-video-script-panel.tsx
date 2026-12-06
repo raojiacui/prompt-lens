@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronUp, Copy, Download, Film, Loader2, Send, Und
 import { Button } from "@/components/ui/button";
 import { useFullVideoScript } from "./use-full-video-script";
 import { fullVideoScriptPrompt, scriptTime } from "@/lib/workflow/full-video-script";
+import { cleanGenerationPrompt } from "@/lib/workflow/recreation-prompt";
 import { ScriptVideoPanel } from "./script-video-panel";
 
 function ScriptField({ label, value, onChange, disabled, title = false, labelHidden = false }: {
@@ -25,9 +26,9 @@ function ScriptField({ label, value, onChange, disabled, title = false, labelHid
   </label>;
 }
 
-export function FullVideoScriptPanel({ projectId, versionId, language, preview, partial, commercialEnabled, remainingRewrites, hasUserApiKey, onDirtyChange }: {
+export function FullVideoScriptPanel({ projectId, versionId, language, preview, storyOverview = "", partial, commercialEnabled, remainingRewrites, hasUserApiKey, onDirtyChange }: {
   projectId: string; versionId: string; language: "zh" | "en"; preview: ReactNode; partial: boolean;
-  commercialEnabled: boolean; remainingRewrites: number; hasUserApiKey: boolean; onDirtyChange?: (dirty: boolean) => void;
+  commercialEnabled: boolean; remainingRewrites: number; hasUserApiKey: boolean; storyOverview?: string; onDirtyChange?: (dirty: boolean) => void;
 }) {
   const zh = language === "zh";
   const text = (cn: string, en: string) => zh ? cn : en;
@@ -66,7 +67,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
   const selectedCandidate = script.candidate;
   const changes = draft && selectedCandidate ? [
     ...(["title", "summary", "globalStyle", "characters", "continuityNotes"] as const).map(key => ({
-      label: ({ title: text("标题", "Title"), summary: text("整片解读", "Video interpretation"), globalStyle: text("全局风格", "Global style"), characters: text("角色", "Characters"), continuityNotes: text("连续性与分析说明", "Continuity and analysis notes") })[key],
+      label: ({ title: text("标题", "Title"), summary: text("故事概述", "Story overview"), globalStyle: text("全局风格", "Global style"), characters: text("角色", "Characters"), continuityNotes: text("连续性与分析说明", "Continuity and analysis notes") })[key],
       before: draft[key], after: selectedCandidate.content[key],
     })),
     ...draft.scenes.map((s, i) => ({ label: `${text("镜头", "Scene")} ${s.sceneIndex}`, before: s.text, after: selectedCandidate.content.scenes[i]?.text ?? s.text })),
@@ -74,7 +75,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
 
   return <div className="mt-3 min-w-0" data-testid="full-video-script">
     {!expanded && <div className="relative">
-      <div className="max-h-40 overflow-hidden break-words text-sm leading-7 text-muted-foreground">{preview}</div>
+      <div data-testid="script-story-preview" className="max-h-40 overflow-hidden whitespace-pre-line break-words text-sm leading-7 text-muted-foreground">{draft ? draft.summary.trim() || text("尚未填写故事概述", "No story overview yet") : preview}</div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-background to-transparent" />
     </div>}
     <div className={`flex flex-wrap items-center justify-between gap-2 ${expanded ? "mb-5 border-b border-border pb-3" : "mt-3"}`}>
@@ -105,11 +106,14 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
       {!draft ? <p className="py-8 text-center text-sm text-muted-foreground">{script.status === "loading" ? statuses.loading : text("脚本暂不可用", "Script unavailable")}</p> : <>
         <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_44px]">
           <div className="min-w-0 space-y-6" aria-label={text("完整脚本编辑器", "Full script editor")}>
+            <div>
+              <ScriptField label={text("故事概述", "Story overview")} value={draft.summary} disabled={script.busy} onChange={value => editField("summary", value)} />
+              {!draft.summary.trim() && storyOverview.trim() && <button type="button" className="mt-1 min-h-9 px-2 text-xs text-primary hover:underline disabled:opacity-40" disabled={script.busy} onClick={() => editField("summary", storyOverview)}>{text("加入已有整片解读", "Add existing video interpretation")}</button>}
+            </div>
             {draft.format !== "timed-prompts" && <details className="rounded-lg border border-border p-3">
               <summary className="cursor-pointer text-sm text-muted-foreground">{text("原稿补充信息（已保留，可精炼到各镜头）", "Preserved script context (can be refined into shots)")}</summary>
               <div className="mt-3 space-y-3">
                 <ScriptField label={text("标题", "Title")} value={draft.title} disabled={script.busy} onChange={value => editField("title", value)} title />
-                <ScriptField label={text("整片解读", "Video interpretation")} value={draft.summary} disabled={script.busy} onChange={value => editField("summary", value)} />
                 <ScriptField label={text("全局风格", "Global style")} value={draft.globalStyle} disabled={script.busy} onChange={value => editField("globalStyle", value)} />
                 <ScriptField label={text("角色与外观", "Characters and appearance")} value={draft.characters} disabled={script.busy} onChange={value => editField("characters", value)} />
                 <ScriptField label={text("连续性与分析说明", "Continuity and analysis notes")} value={draft.continuityNotes} disabled={script.busy} onChange={value => editField("continuityNotes", value)} />
@@ -120,7 +124,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
                 <h4 className="text-sm font-semibold">{text("镜头", "Scene")} {String(scene.sceneIndex).padStart(2, "0")}</h4>
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">{scriptTime(scene.startMs)} — {scriptTime(scene.endMs)}</span>
               </div>
-              <ScriptField label={text(`镜头 ${scene.sceneIndex} 脚本`, `Scene ${scene.sceneIndex} script`)} labelHidden value={scene.text} disabled={script.busy}
+              <ScriptField label={text(`镜头 ${scene.sceneIndex} 脚本`, `Scene ${scene.sceneIndex} script`)} labelHidden value={cleanGenerationPrompt(scene.text)} disabled={script.busy}
                 onChange={value => script.edit({ ...draft, scenes: draft.scenes.map((s, i) => i === index ? { ...s, text: value } : s) })} />
             </div>)}
           </div>
@@ -161,7 +165,7 @@ export function FullVideoScriptPanel({ projectId, versionId, language, preview, 
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
             <Button type="button" variant="outline" size="sm" disabled={script.busy || Boolean(script.pending)} onClick={() => {
               setScope("all"); setSceneIds([]);
-              setInstruction(text("将整篇脚本精炼为可直接生成视频的提示词。每镜头一段，按景别与运镜、主体、动作过程、环境、光线与实际风格组织；合并必要的全局角色与连续性信息，删除分析报告和重复描述，保留原始时间、关键道具、动作顺序以及有依据的对白和声音。不要默认添加电影级镜头或电影感。", "Refine the whole script into direct video-generation prompts, one paragraph per shot: cinematography, subject, sequential action, context, and observed lighting/style. Incorporate essential global character and continuity details, remove reports and repetition, and preserve original timing, key props, action order and supported dialogue/sound. Do not default to cinematic styling."));
+              setInstruction(text("先保留或整理一段连贯的故事概述，说明主体经历了什么、事情如何推进及实际结尾，不补造剧情。随后将每镜头精炼成一段生成提示词，按景别与运镜、主体、动作过程、环境、光线与实际风格组织；删除分析报告、声音和剪辑字段尾注及重复描述，保留原始时间、关键道具、动作顺序及有依据的对白和声音。不要默认添加电影级镜头或电影感。", "Keep or rewrite a coherent story overview describing the subject, event progression and observed ending without inventing a plot. Then refine each shot into one generation paragraph: cinematography, subject, sequential action, context, and observed lighting/style. Remove reports, serialized audio/editing notes and repetition; preserve timing, props, action order and supported dialogue/sound. Do not default to cinematic styling."));
             }}>{text("精炼为生成提示词", "Refine into generation prompts")}</Button>
             <select aria-label={text("脚本改写范围", "Script rewrite scope")} value={scope} disabled={script.busy || Boolean(script.pending)} onChange={event => setScope(event.target.value === "selected" ? "selected" : "all")} className="min-h-10 max-w-full rounded-lg border border-border bg-background px-2 text-sm">
               <option value="all">{text("整篇脚本", "Whole script")}</option><option value="selected">{text("指定镜头", "Selected scenes")}</option>

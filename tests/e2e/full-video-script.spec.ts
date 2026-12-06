@@ -18,11 +18,12 @@ test.beforeEach(async ({ context, baseURL }) => {
   const signature = createHmac("sha256", secret).update(JSON.stringify({ ...session, expiresAt })).digest("base64url");
   await context.addCookies([{ name: "better-auth.session_data", value: Buffer.from(JSON.stringify({ session, expiresAt, signature })).toString("base64url"), domain: hostname, path: "/" }]);
 });
-async function fixture(page: Page, locale: string, timed = false) {
+async function fixture(page: Page, locale: string, timed = false, emptyStory = false) {
   const summary = locale === "zh" ? "白衣人物在湖面乘舟前行，远处山峦起伏。" : "A person in white crosses the lake in a boat beneath distant mountains.";
+  const story = locale === "zh" ? "白衣人物乘舟穿过湖面，划水后收回右手，继续驶向远处宫殿。" : "A person in white crosses the lake by boat, trails a hand through the water, then lifts it as the boat continues towards a distant palace.";
   let document: ScriptDocument = { revision: 1, savedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86400000).toISOString(), history: [], candidates: [], content: {
     ...(timed ? { format: "timed-prompts" as const } : {}),
-    title: "Full script example", summary: timed ? "" : Array(6).fill(summary).join("\n\n"), globalStyle: timed ? "" : "Cinematic", characters: timed ? "" : "A person in white", continuityNotes: timed ? "" : "Existing AI analysis; verify inferred details.",
+    title: "Full script example", summary: timed ? (emptyStory ? "" : story) : Array(6).fill(summary).join("\n\n"), globalStyle: timed ? "" : "Cinematic", characters: timed ? "" : "A person in white", continuityNotes: timed ? "" : "Existing AI analysis; verify inferred details.",
     scenes: [{ id: firstId, sceneIndex: 1, startMs: 250, endMs: 2750, text: timed ? (locale === "zh" ? "平视中景，镜头沿木舟侧面缓慢跟随，白衣人物右手轻划水面，涟漪向后散开。远山映在湖面，阴天柔光，自然纪实色彩，伴随轻微水声。" : "Eye-level medium shot tracking beside a wooden boat. A person in white trails their right hand through the water, leaving ripples behind. Distant hills reflect in the lake under soft overcast light, natural documentary colors and gentle water sounds.") : `${summary}\n${"Camera follows the boat. ".repeat(8)}` }, { id: secondId, sceneIndex: 2, startMs: 4120, endMs: 6990, text: timed && locale === "zh" ? "切至船后方远景，同一白衣人物抬起右手放回膝上，木舟继续向远处宫殿驶去。镜头缓慢拉远，延续阴天柔光、人物服装与水面声。" : "The camera reveals a distant palace." }],
   } };
   const calls = { reads: 0, saves: [] as Record<string, unknown>[], rewrites: [] as Record<string, unknown>[], conflict: false, offline: false, delaySaveMs: 0, unknownRewrite: false };
@@ -34,7 +35,7 @@ async function fixture(page: Page, locale: string, timed = false) {
     else if (path === "/api/models") body = { models: [] };
     else if (path === "/api/workflow/projects") body = { projects: [{ id: projectId, title: "Full script example", status: "ready", activeVersionId: versionId, updatedAt: new Date().toISOString() }] };
     else if (path === `/api/workflow/projects/${projectId}`) {
-      const version = { id: versionId, label: "Original", versionNumber: 1, kind: "original", overview: { narrative: Array(8).fill(summary).join("\n\n") } };
+      const version = { id: versionId, label: "Original", versionNumber: 1, kind: "original", overview: { narrative: timed ? story : Array(8).fill(summary).join("\n\n") } };
       const sceneVersions = document.content.scenes.map(s => ({ id: s.id, originalSceneId: s.id, projectVersionId: versionId, sceneIndex: s.sceneIndex, story: { summary }, visual: { sceneDescription: summary }, dialogue: [], subtitle: [], audio: {}, transition: {}, generationPrompt: summary, duration: 2.5 }));
       body = { project: { id: projectId, title: "Full script example", status: "ready", activeVersionId: versionId }, versions: [version], activeVersion: version,
         scenes: document.content.scenes.map(s => ({ id: s.id, sceneIndex: s.sceneIndex, startTime: s.startMs / 1000, endTime: s.endMs / 1000, duration: 2.5, status: "completed", keyframeUrls: [] })), sceneVersions, allSceneVersions: sceneVersions };
@@ -42,7 +43,7 @@ async function fixture(page: Page, locale: string, timed = false) {
       const input = route.request().postDataJSON(); calls.rewrites.push(input);
       if (calls.unknownRewrite) { calls.unknownRewrite = false; await route.fulfill({ status: 503, json: { final: false, error: "Unable to confirm; retrieve the same request" } }); return; }
       const content: FullVideoScript = { ...document.content, scenes: document.content.scenes.map(s => input.sceneIds.length && !input.sceneIds.includes(s.id) ? s : { ...s, text: "A snowy field with the same character and camera movement." }) };
-      if (!input.sceneIds.length) Object.assign(content, { format: "timed-prompts", summary: "", globalStyle: "", characters: "", continuityNotes: "" });
+      if (!input.sceneIds.length) Object.assign(content, { format: "timed-prompts", summary: story, globalStyle: "", characters: "", continuityNotes: "" });
       const candidate = { requestId: input.requestId, fingerprint: "fixture", sourceRevision: input.revision, sceneIds: input.sceneIds, content };
       document.candidates.push(candidate); body = { candidate };
     } else if (path.endsWith("/script")) {
@@ -80,10 +81,15 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     const calls = await fixture(page, locale, true);
     const panel = await open(page, locale);
-    await expect(panel.getByLabel(locale === "zh" ? "整片解读" : "Video interpretation", { exact: true })).toHaveCount(0);
+    const overview = panel.getByLabel(locale === "zh" ? "故事概述" : "Story overview", { exact: true });
+    await expect(overview).not.toHaveValue("");
+    const editedStory = locale === "zh" ? "白衣人物划船靠近岸边，抬手向岸上的同伴示意。" : "A person in white approaches the shore by boat and raises a hand to greet a companion.";
+    await overview.fill(editedStory);
+    await expect(panel.getByRole("status")).toContainText(locale === "zh" ? "已保存" : "Saved");
     await panel.getByRole("button", { name: locale === "zh" ? "复制完整提示词" : "Copy full prompt", exact: true }).click();
     await expect(panel.getByText(locale === "zh" ? "已复制" : "Copied", { exact: true })).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain(editedStory);
     expect(copied).toContain("00:00.250–00:02.750");
     expect(copied).not.toContain("Cinematic");
     expect(copied).not.toContain("Full script example");
@@ -93,9 +99,12 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     // The Windows clipboard converts LF to CRLF without changing prompt content.
     expect((await readFile((await (await downloading).path())!, "utf8")).replace(/\r\n/g, "\n").trimEnd()).toBe(copied.replace(/\r\n/g, "\n"));
     await panel.getByRole("button", { name: locale === "zh" ? "精炼为生成提示词" : "Refine into generation prompts", exact: true }).click();
-    await expect(panel.getByLabel(locale === "zh" ? "完整脚本 AI 改写要求" : "Full script AI rewrite instructions")).toHaveValue(locale === "zh" ? /景别与运镜/ : /cinematography/);
+    await expect(panel.getByLabel(locale === "zh" ? "完整脚本 AI 改写要求" : "Full script AI rewrite instructions")).toHaveValue(locale === "zh" ? /故事概述/ : /story overview/);
     expect(calls.rewrites).toHaveLength(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await panel.getByRole("button", { name: locale === "zh" ? "收起完整脚本" : "Collapse full script", exact: true }).click();
+    await expect(panel.getByTestId("script-story-preview")).toContainText(editedStory);
+    await panel.getByRole("button", { name: locale === "zh" ? "展开完整脚本" : "Expand full script", exact: true }).click();
     await page.screenshot({ path: `test-results/timed-script-${locale}-${width}.png`, fullPage: true });
   });
   test(`full script edit, AI confirmation and download ${locale} ${width}`, async ({ page, context }) => {
@@ -144,6 +153,22 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     await expect(editor).toHaveValue(/snowy field/);
   });
 }
+
+test("previously saved empty story is added explicitly without an AI request and is included after reload", async ({ page, context }) => {
+  await context.addCookies([{ name: "NEXT_LOCALE", value: "zh", domain: "localhost", path: "/" }]);
+  const calls = await fixture(page, "zh", true, true);
+  const panel = await open(page, "zh");
+  const overview = panel.getByLabel("故事概述", { exact: true });
+  await expect(overview).toHaveValue("");
+  expect(calls.saves).toHaveLength(0);
+  await panel.getByRole("button", { name: "加入已有整片解读", exact: true }).click();
+  await expect(overview).toHaveValue(/划水后收回右手/);
+  await expect(panel.getByRole("status")).toContainText("已保存");
+  expect(calls.rewrites).toHaveLength(0);
+  await page.reload();
+  await page.getByRole("button", { name: /Full script example/ }).click();
+  await expect(overview).toHaveValue(/划水后收回右手/);
+});
 
 test("offline draft restoration and explicit conflict resolution", async ({ page, context }) => {
   await context.addCookies([{ name: "NEXT_LOCALE", value: "zh", domain: "localhost", path: "/" }]);

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db, projects, projectVersions } from "@/lib/db";
 import { getProjectBundle } from "./service";
 import { buildFullVideoScript, validateScriptBoundaries, type ScriptDocument, type FullVideoScript } from "./full-video-script";
+import { readableVideoOverview } from "./video-overview";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export async function lockedScriptVersion(tx: Transaction, userId: string, projectId: string, versionId: string) {
@@ -29,9 +30,13 @@ export async function readFullVideoScript(userId: string, projectId: string, ver
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const latest = versions.filter((v, index) => versions.findIndex(other => other.originalSceneId === v.originalSceneId) === index);
   if (!bundle.scenes.length) throw new Error("SCRIPT_NO_SCENES");
+  const story = readableVideoOverview(version.overview as Record<string, unknown>, latest.map(v => ({
+    sceneIndex: v.sceneIndex, story: v.story as Record<string, unknown>, visual: v.visual as Record<string, unknown>,
+    transition: v.transition as Record<string, unknown>, metadata: v.metadata as Record<string, unknown>,
+  }))).paragraphs.join("\n\n");
   const content = buildFullVideoScript(bundle.project.title, bundle.scenes, latest.map(v => ({
     originalSceneId: v.originalSceneId, generationPrompt: v.generationPrompt, metadata: v.metadata as Record<string, unknown>,
-  })), zh);
+  })), zh, story);
   return db.transaction(async tx => {
     const row = await lockedScriptVersion(tx, userId, projectId, versionId);
     const saved = storedScript(row.metadata);

@@ -23,6 +23,15 @@ describe("Seedance 2.5 full-script compiler", () => {
     expect(result.prompt).not.toMatch(/Title:|Story:|Visual style:|cinematic|电影级|湖面故事|Deliver a coherent/);
     expect(result.payload.input.generate_audio).toBe(true);
   });
+  it("includes the story in the actual video prompt and rejects shots made only of discarded notes", () => {
+    const story = "白衣人物划船穿过湖面，随后到达雪原。";
+    const content: FullVideoScript = { ...script, format: "timed-prompts", summary: story, globalStyle: "", characters: "", continuityNotes: "" };
+    const result = compileScriptVideo(content, settings);
+    expect(result.payload.input.prompt).toBe(fullVideoScriptPrompt(content));
+    expect(result.prompt).toMatch(/^故事概述\n白衣人物划船穿过湖面，随后到达雪原。/);
+    expect(exportFullVideoScript(content, "txt", "project", "version", 1).trimEnd()).toBe(result.prompt);
+    expect(() => compileScriptVideo({ ...content, scenes: [{ ...content.scenes[0], text: "声音: transcript: 无; soundStyle: 未知" }] }, settings)).toThrow("SCRIPT_VIDEO_INCOMPLETE");
+  });
   it("retains every shot, real time boundaries and continuity in the actual 30-second payload", () => {
     const compiled = compileScriptVideo(script, settings);
     expect(compiled.payload).toEqual({ model: SCRIPT_VIDEO_MODEL, input: { prompt: compiled.prompt, nsfw_checker: true, duration: 30, resolution: "720p", aspect_ratio: "16:9", generate_audio: true, output_format: "mp4" } });

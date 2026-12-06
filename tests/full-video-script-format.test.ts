@@ -30,4 +30,13 @@ describe("concise timed full-script format", () => {
     expect(scriptContentSchema.safeParse(legacy).success).toBe(true);
     expect(fullVideoScriptPrompt(legacy)).toContain("旧稿角色信息");
   });
+  it("includes an editable factual story before the timed shots without raw field supplements", () => {
+    const summary = "蓝衣人物来到厨房，拿起白瓷杯后离开。";
+    const script = buildFullVideoScript("厨房", scenes, [version], true, summary);
+    expect(scriptContentSchema.safeParse(script).success).toBe(true);
+    expect(fullVideoScriptPrompt(script)).toMatch(/^故事概述\n蓝衣人物来到厨房，拿起白瓷杯后离开。\n\n镜头 1/);
+    const saved = { ...script, scenes: [{ ...script.scenes[0], text: "人物拿起杯子。\n\n声音: transcript: 无; soundStyle: 未知\n\n节奏与转场: editing: pacing: 缓慢; techniques: 硬切" }] };
+    expect(fullVideoScriptPrompt(saved)).toContain(summary);
+    expect(fullVideoScriptPrompt(saved)).not.toMatch(/transcript|soundStyle|editing/);
+  });
 });

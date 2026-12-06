@@ -120,14 +120,7 @@ export function attachBackgroundMusicToBlueprint(blueprint: SceneBlueprintDraft,
 
 
 export function buildVideoOverview(sceneCount: number) {
-  return {
-    theme: "Reference-driven AI video workflow",
-    narrative: `The uploaded reference has ${sceneCount} detected scene${sceneCount === 1 ? "" : "s"} prepared as editable blueprint units.`,
-    hook: "Use the first scene as the hook unless edited by the user.",
-    editingRhythm: "Follow detected scene boundaries and preserve timing during remix.",
-    audioStyle: "Dialogue and subtitles are extracted through KIE speech-to-text, then aligned to each detected scene for remix, audio, and edit steps.",
-    whyThisWorks: "Scene-level structure lets users remix and generate without copy/paste between tools.",
-  };
+  return { sceneCount };
 }
 
 export async function getProjectForUser(projectId: string, userId: string) {

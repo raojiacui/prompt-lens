@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanGenerationPrompt } from "./recreation-prompt";
 
 export const scriptContentSchema = z.object({
   format: z.literal("timed-prompts").optional(),
@@ -11,7 +12,7 @@ export const scriptContentSchema = z.object({
     text: z.string().max(30000),
   }).strict()).max(100),
 }).strict().refine(value => JSON.stringify(value).length <= 180000, "SCRIPT_TOO_LONG")
-  .refine(value => value.format !== "timed-prompts" || [value.summary, value.globalStyle, value.characters, value.continuityNotes].every(field => !field.trim()), "SCRIPT_CONTEXT_NOT_INTEGRATED");
+  .refine(value => value.format !== "timed-prompts" || [value.globalStyle, value.characters, value.continuityNotes].every(field => !field.trim()), "SCRIPT_CONTEXT_NOT_INTEGRATED");
 export type FullVideoScript = z.infer<typeof scriptContentSchema>;
 export type ScriptRevision = { revision: number; content: FullVideoScript; savedAt: string };
 export type ScriptCandidate = { requestId: string; fingerprint: string; sourceRevision: number; content: FullVideoScript; sceneIds: string[] };
@@ -21,18 +22,19 @@ type SourceScene = { id: string; sceneIndex: number; startTime: number; endTime:
 type SourceVersion = {
   originalSceneId: string; generationPrompt: string; metadata?: Record<string, unknown>;
 };
-export function buildFullVideoScript(title: string, scenes: SourceScene[], versions: SourceVersion[], zh: boolean): FullVideoScript {
+export function buildFullVideoScript(title: string, scenes: SourceScene[], versions: SourceVersion[], zh: boolean, storyOverview = ""): FullVideoScript {
   const label = (cn: string, en: string) => zh ? cn : en;
   return scriptContentSchema.parse({
-    format: "timed-prompts", title, summary: "", globalStyle: "", characters: "", continuityNotes: "",
+    format: "timed-prompts", title, summary: storyOverview.trim(), globalStyle: "", characters: "", continuityNotes: "",
     scenes: [...scenes].sort((a, b) => a.sceneIndex - b.sceneIndex).map(scene => {
       const v = versions.find(version => version.originalSceneId === scene.id);
-      const partial = !v || v.metadata?.analysisProvider === "fallback" || !v.generationPrompt.trim();
+      const detailed = cleanGenerationPrompt(v?.generationPrompt || "");
+      const partial = !v || v.metadata?.analysisProvider === "fallback" || !detailed;
       const concise = v?.metadata?.fullScriptPrompt;
       const current = v?.metadata?.fullScriptPromptSource === v?.generationPrompt;
       return { id: scene.id, sceneIndex: scene.sceneIndex, startMs: Math.round(scene.startTime * 1000), endMs: Math.round(scene.endTime * 1000),
         text: partial ? label("此镜头分析未完成，暂无可靠脚本。", "Analysis is incomplete; no reliable script is available.")
-          : current && typeof concise === "string" && concise.trim() ? concise.trim() : v!.generationPrompt.trim() };
+          : current && typeof concise === "string" && concise.trim() ? cleanGenerationPrompt(concise) || detailed : detailed };
     }),
   });
 }
@@ -57,12 +59,12 @@ export function scriptTime(ms: number) {
 }
 
 /** The same text is exported and submitted. Saved reports keep their context until explicitly refined. */
-export function fullVideoScriptPrompt(content: FullVideoScript, zh = /[\u4e00-\u9fff]/u.test(content.scenes.map(s => s.text).join(""))) {
+export function fullVideoScriptPrompt(content: FullVideoScript, zh = /[\u4e00-\u9fff]/u.test(content.summary + content.scenes.map(s => s.text).join(""))) {
   const label = (cn: string, en: string) => zh ? cn : en;
-  const context = content.format === "timed-prompts" ? [] : [
+  const context = content.format === "timed-prompts" ? (content.summary.trim() ? [`${label("故事概述", "Story overview")}\n${content.summary.trim()}`] : []) : [
     content.title, content.summary, content.globalStyle, content.characters, content.continuityNotes,
   ].filter(value => value.trim());
-  return [...context, ...content.scenes.map(s => `${label("镜头", "Shot")} ${s.sceneIndex}｜${scriptTime(s.startMs)}–${scriptTime(s.endMs)}\n${s.text}`)].join("\n\n");
+  return [...context, ...content.scenes.map(s => `${label("镜头", "Shot")} ${s.sceneIndex}｜${scriptTime(s.startMs)}–${scriptTime(s.endMs)}\n${cleanGenerationPrompt(s.text)}`)].join("\n\n");
 }
 
 export function exportFullVideoScript(content: FullVideoScript, format: "md" | "txt" | "json", projectId: string, projectVersionId: string, revision: number) {
