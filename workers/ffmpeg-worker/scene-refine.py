@@ -13,7 +13,7 @@ from fractions import Fraction
 import cv2
 import numpy as np
 
-REVISION = "content-scenes-v3"
+REVISION = "content-scenes-v4"
 WIDTH, HEIGHT = 640, 360
 
 
@@ -33,12 +33,41 @@ def is_empty_frame(frame):
     # Small connected foreground marks protect titles, logos and light sources.
     distance = frame if float(frame.mean()) < 128 else 255 - frame
     if float(distance.mean()) > 1.5 or float(distance.std()) > 1.25:
-        return False
+        return has_empty_padding(distance)
     foreground = np.max(distance, axis=2) > 12
     if not foreground.any():
         return True
     count, _, stats, _ = cv2.connectedComponentsWithStats(foreground.astype(np.uint8), 8)
     return count <= 1 or int(stats[1:, cv2.CC_STAT_AREA].max()) < 4
+
+
+def has_empty_padding(distance):
+    # Some encoders leave flat, slightly tinted pillar/letterboxes on a blank
+    # frame. Do not relax the global variance limit: real dark scenes need it.
+    if int(distance.max()) > 12:
+        return False
+    for image in (distance, distance.transpose(1, 0, 2)):
+        width = image.shape[1]
+        center = image[:, width // 4:3 * width // 4]
+        if float(center.mean()) > 1.5 or float(center.std()) > 1.25:
+            continue
+        profile = np.median(image, axis=0)
+        if float(profile.max()) > 8:
+            continue
+        # Every column must be flat down its full height. Connected residuals
+        # protect even faint text or tiny marks, including those on the border.
+        residual = np.max(np.abs(image.astype(np.float32) - profile), axis=2) > 2
+        count, _, stats, _ = cv2.connectedComponentsWithStats(residual.astype(np.uint8), 8)
+        if count > 1 and int(stats[1:, cv2.CC_STAT_AREA].max()) >= 4:
+            continue
+        # Padding may only get darker toward the empty center; stripes or
+        # interior shapes are not an empty border. Permit one codec level.
+        left = profile[:width // 4 + 1]
+        right = profile[3 * width // 4 - 1:][::-1]
+        if np.any(np.diff(left, axis=0) > 1) or np.any(np.diff(right, axis=0) > 1):
+            continue
+        return True
+    return False
 
 
 def has_motion_continuity(before, after):
