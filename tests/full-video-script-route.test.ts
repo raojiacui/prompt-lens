@@ -9,6 +9,7 @@ vi.mock("@/lib/billing/platform-access", () => ({ getPlatformKieApiKey: () => "p
 vi.mock("@/lib/byok/credentials", () => ({ getUserCredential: async () => ({ apiKey: "user-key", provider: "kie" }) }));
 import { GET, PUT } from "@/app/api/workflow/projects/[id]/script/route";
 import { POST } from "@/app/api/workflow/projects/[id]/script/rewrite/route";
+import { ScriptRewriteFailure } from "@/lib/workflow/script-rewrite-diagnostics";
 const versionId = "11111111-1111-4111-8111-111111111111";
 const params = { params: Promise.resolve({ id: "project" }) };
 const content = { title: "Script", summary: "A story", globalStyle: "", characters: "", continuityNotes: "", scenes: [] };
@@ -63,5 +64,17 @@ describe("script API authorization and revision contracts", () => {
     mocks.rewrite.mockRejectedValue(new Error("database connection lost after model call"));
     const response = await POST(request("POST", rewrite), params);
     expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ final: false, code: "SCRIPT_STATUS_UNKNOWN" });
+  });
+  it("reports a safe failure reason and request ID after the allowance has been released", async () => {
+    const failure = new ScriptRewriteFailure("SCRIPT_REWRITE_INVALID_JSON", "reviewing", new Error("private script and secret key"));
+    failure.requestId = versionId;
+    mocks.rewrite.mockRejectedValueOnce(failure);
+    const response = await POST(request("POST", rewrite), params);
+    expect(response.status).toBe(502);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    const body = await response.json();
+    expect(body).toMatchObject({ code: "SCRIPT_REWRITE_FAILED", reasonCode: "SCRIPT_REWRITE_INVALID_JSON", stage: "reviewing", requestId: versionId, final: true });
+    expect(body.error).toContain("格式无法解析");
+    expect(JSON.stringify(body)).not.toMatch(/private script|secret key/);
   });
 });

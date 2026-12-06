@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ScriptRewriteFailure, type ScriptRewriteReason } from "./script-rewrite-diagnostics";
 const headers = { "Cache-Control": "private, no-store" };
 export function scriptError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
@@ -19,5 +20,21 @@ export function scriptError(error: unknown) {
     COMMERCIAL_WALLET_UNDER_REVIEW: [403, "账户权益审核中 / Account allowance under review", true],
   };
   const known = errors[code];
+  if (error instanceof ScriptRewriteFailure) {
+    const reasons: Record<ScriptRewriteReason, string> = {
+      SCRIPT_REWRITE_TIMEOUT: "模型响应超时 / Model response timed out",
+      SCRIPT_REWRITE_PROVIDER_FAILED: "模型服务请求失败 / Model request failed",
+      SCRIPT_REWRITE_INVALID_JSON: "模型返回格式无法解析 / Model returned unreadable JSON",
+      SCRIPT_REWRITE_INVALID_RESULT: "模型返回的脚本结构无效 / Model returned an invalid script",
+      SCRIPT_REWRITE_BOUNDARIES: "模型改变了镜头或时间边界 / Model changed scene boundaries",
+      SCRIPT_REWRITE_FORMAT: "模型未返回生成提示词格式 / Model did not return generation prompts",
+      SCRIPT_REWRITE_STORY_MISSING: "模型遗漏了原稿故事 / Model omitted the original story",
+      SCRIPT_REWRITE_UNCHANGED: "模型未提供有效改写 / Model did not provide a changed draft",
+      SCRIPT_REWRITE_REVIEW_FAILED: "改写未通过内容复核 / Rewrite did not pass content review",
+    };
+    return NextResponse.json({ code: "SCRIPT_REWRITE_FAILED", reasonCode: error.reasonCode, stage: error.stage,
+      ...(error.requestId ? { requestId: error.requestId } : {}),
+      error: `${reasons[error.reasonCode]}；预留次数已释放，原稿保留 / Reserved allowance released; original preserved`, final: true }, { status: 502, headers });
+  }
   return NextResponse.json({ code: known ? code : "SCRIPT_STATUS_UNKNOWN", error: known?.[1] ?? "暂时无法确认结果，请稍后重试 / Unable to confirm; retry later", final: known?.[2] ?? false }, { status: known?.[0] ?? 503, headers });
 }

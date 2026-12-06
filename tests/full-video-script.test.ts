@@ -11,7 +11,8 @@ vi.mock("@/lib/db", async () => ({ ...await import("@/lib/db/schema"), get db() 
 vi.mock("@/lib/ai/provider-client", () => ({ requestProviderChat: vi.fn() }));
 import { requestProviderChat } from "@/lib/ai/provider-client";
 import { readFullVideoScript, saveFullVideoScript } from "@/lib/workflow/full-video-script-store";
-import { proposeScriptRewrite } from "@/lib/workflow/full-video-script-rewrite";
+import { generateScriptCandidate, proposeScriptRewrite } from "@/lib/workflow/full-video-script-rewrite";
+import { ScriptRewriteFailure, scriptRewriteDiagnostic } from "@/lib/workflow/script-rewrite-diagnostics";
 import { exportFullVideoScript } from "@/lib/workflow/full-video-script";
 import { grantCommercialPurchase, reserveCommercialTask } from "@/lib/billing/commercial-wallet";
 import { recoverExpiredCommercialRewrites } from "@/lib/billing/rewrite-recovery";
@@ -95,7 +96,14 @@ describe("Independent full video script with real isolated transactions", () => 
     expect(requestProviderChat).not.toHaveBeenCalled();
     await testDb.transaction(tx => grantCommercialPurchase(tx as unknown as Parameters<typeof grantCommercialPurchase>[0], { userId, orderId: randomUUID(), packageId: "v6_trial_200", credits: 200, rewrites: 20 }));
     vi.mocked(requestProviderChat).mockRejectedValue(new Error("private provider error"));
-    await expect(proposeScriptRewrite({ ...input, requestId: randomUUID() })).rejects.toThrow("SCRIPT_REWRITE_FAILED");
+    const failureLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failedRequestId = randomUUID();
+    try {
+      await expect(proposeScriptRewrite({ ...input, requestId: failedRequestId })).rejects.toMatchObject({
+        message: "SCRIPT_REWRITE_FAILED", reasonCode: "SCRIPT_REWRITE_PROVIDER_FAILED", stage: "generating", requestId: failedRequestId });
+      expect(failureLog).toHaveBeenCalledWith("commercial.script_rewrite.failed", expect.objectContaining({ requestId: failedRequestId, payer: "included", stage: "generating" }));
+      expect(JSON.stringify(failureLog.mock.calls)).not.toContain("private provider error");
+    } finally { failureLog.mockRestore(); }
     expect(await wallet()).toMatchObject({ rewrites: 20, heldRewrites: 0 });
     const taskKey = `rewrite:script:${randomUUID()}`;
     await reserveCommercialTask({ userId, taskKey, credits: 0, rewrites: 1, quote: { projectId: f.projectId } });
@@ -141,5 +149,36 @@ describe("Independent full video script with real isolated transactions", () => 
     await expect(proposeScriptRewrite({ userId, ...f, revision: 1, requestId: randomUUID(), instruction: "精炼完整脚本", sceneIds: [], language: "zh", payer: "byok", provider: "kie", apiKey: "test" })).rejects.toThrow("SCRIPT_REWRITE_FAILED");
     expect((await readFullVideoScript(userId, f.projectId, f.versionId, true)).content.summary).toBe(f.document.content.summary);
     expect(vi.mocked(requestProviderChat)).toHaveBeenCalledTimes(1);
+  });
+  it("distinguishes invalid generation, changed timing and invalid review without exposing model content", async () => {
+    const f = await fixture();
+    const source = f.document.content;
+    const candidate = { ...source, scenes: source.scenes.map(s => ({ ...s, text: "白衣人物乘舟，固定近景。" })) };
+    const input = { instruction: "精炼", sceneIds: [], language: "zh" as const, provider: "kie" as const, apiKey: "test" };
+    for (const [responses, reasonCode, stage] of [
+      [["private-model-content"], "SCRIPT_REWRITE_INVALID_JSON", "generating"],
+      [["null"], "SCRIPT_REWRITE_INVALID_RESULT", "validating"],
+      [[JSON.stringify({ ...candidate, scenes: candidate.scenes.map(s => ({ ...s, endMs: s.endMs + 1 })) })], "SCRIPT_REWRITE_BOUNDARIES", "validating"],
+      [[JSON.stringify(candidate), "private-review-content"], "SCRIPT_REWRITE_INVALID_JSON", "reviewing"],
+      [[JSON.stringify(candidate), "null"], "SCRIPT_REWRITE_REVIEW_FAILED", "reviewing"],
+      [[JSON.stringify(candidate), '{"accepted":false,"issues":["private-review-content"]}'], "SCRIPT_REWRITE_REVIEW_FAILED", "reviewing"],
+    ] as const) {
+      vi.mocked(requestProviderChat).mockReset();
+      for (const response of responses) vi.mocked(requestProviderChat).mockResolvedValueOnce(response);
+      let failure: unknown;
+      try { await generateScriptCandidate(source, input); } catch (error) { failure = error; }
+      expect(failure).toBeInstanceOf(ScriptRewriteFailure);
+      expect(scriptRewriteDiagnostic(failure as ScriptRewriteFailure)).toEqual({ reasonCode, stage });
+    }
+  });
+  it("distinguishes a provider failure during review and a timeout during generation", async () => {
+    const f = await fixture();
+    const candidate = { ...f.document.content, scenes: f.document.content.scenes.map(s => ({ ...s, text: "新提示词" })) };
+    const input = { instruction: "精炼", sceneIds: [], language: "zh" as const, provider: "kie" as const, apiKey: "test" };
+    vi.mocked(requestProviderChat).mockResolvedValueOnce(JSON.stringify(candidate)).mockRejectedValueOnce(Object.assign(new Error("private upstream response"), { status: 503, providerCode: 500 }));
+    try { await generateScriptCandidate(f.document.content, input); throw new Error("Expected failure"); }
+    catch (error) { expect(scriptRewriteDiagnostic(error as ScriptRewriteFailure)).toEqual({ reasonCode: "SCRIPT_REWRITE_PROVIDER_FAILED", stage: "reviewing", httpStatus: 503, providerCode: 500 }); }
+    vi.mocked(requestProviderChat).mockRejectedValueOnce(Object.assign(new Error("request interrupted"), { name: "AbortError" }));
+    await expect(generateScriptCandidate(f.document.content, input)).rejects.toMatchObject({ reasonCode: "SCRIPT_REWRITE_TIMEOUT", stage: "generating" });
   });
 });
