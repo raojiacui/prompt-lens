@@ -74,7 +74,7 @@ export async function resolveApiKeyForFeature(
 }
 export function providerAccessError(featureName: string) {
   return {
-    error: `${featureName} 需要先在设置里配置你自己的 Infistar 或 KIE API Key；如果想使用平台额度，请先购买包含该功能的积分套餐。`,
+    error: `${featureName} 需要先在设置里配置你自己的 Infistar、KIE 或 HiAPI API Key；如果想使用平台额度，请先购买包含该功能的积分套餐。`,
     code: "KIE_ACCESS_REQUIRED",
   };
 }
