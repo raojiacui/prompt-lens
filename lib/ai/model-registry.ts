@@ -1,7 +1,8 @@
 ﻿import { infistarModels } from "./infistar-models";
+import { hiapiModels } from "./hiapi-models";
 import type { UserProvider } from "./providers";
 
-export type ModelCategory = "analysis" | "video_generation" | "audio" | "video_edit";
+export type ModelCategory = "analysis" | "video_generation" | "audio" | "video_edit" | "image_generation";
 export type ModelProvider = UserProvider;
 export type ModelPriority = "fast" | "balanced" | "best_quality" | "lowest_cost";
 
@@ -60,6 +61,7 @@ export interface ModelSelectionInput {
 
 export const modelRegistry: ModelRegistryEntry[] = [
   ...infistarModels,
+  ...hiapiModels,
   {
     id: "kling-2-6-image-video", displayName: "Kling 2.6", family: "Kling",
     category: "video_generation", provider: "kie", providerModelId: "kling-2.6/image-to-video",
