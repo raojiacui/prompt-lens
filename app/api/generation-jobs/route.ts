@@ -9,6 +9,7 @@ import { assertPromptAllowed, promptModerationHttpFailure } from "@/lib/safety/w
 import { and, eq } from "drizzle-orm";
 import { requireReferenceVideoUser } from "@/lib/reference-video/auth";
 import { kieErrorResponse } from "@/lib/reference-video/kie-veo";
+import { hiapiErrorResponse } from "@/lib/ai/hiapi-client";
 import { db, projects, sceneVersions, videoGeneration, workflowJobs } from "@/lib/db";
 import { generationKeyFingerprint, resolveGenerationStatusKey } from "@/lib/billing/generation-key";
 import { getModelById, listModels, routeModel } from "@/lib/ai/model-registry";
@@ -25,7 +26,7 @@ function durationRange(maxDuration: number) {
   return Array.from({ length: max - min + 1 }, (_, index) => min + index);
 }
 
-const VIDEO_MODELS = [...listModels("video_generation"), ...listModels("video_edit"), ...listModels("video_generation", "infistar")].map((model) => ({
+const VIDEO_MODELS = [...listModels("video_generation"), ...listModels("video_edit"), ...listModels("video_generation", "infistar"), ...listModels("video_generation", "hiapi")].map((model) => ({
   id: model.providerModelId,
   category: model.category,
   supportedAspectRatios: model.aspectRatios || ["16:9"],
@@ -181,7 +182,7 @@ export async function POST(request: Request) {
     }
 
     if (!keyAccess.apiKey || (body?.payer === "byok" && keyAccess.source !== "user")) {
-      return NextResponse.json({ error: "使用自己的 Key 生成视频，需要先在设置里配置 Infistar 或 KIE API Key。", code: "KIE_BYOK_REQUIRED" }, { status: 402 });
+      return NextResponse.json({ error: "使用自己的 Key 生成视频，需要先在设置里配置 Infistar、KIE 或 HiAPI API Key。", code: "KIE_BYOK_REQUIRED" }, { status: 402 });
     }
 
 
@@ -252,6 +253,8 @@ export async function POST(request: Request) {
     console.error("Generation job creation error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json(kieError.body, { status: kieError.status });
+    const hiapiError = hiapiErrorResponse(error);
+    if (hiapiError) return NextResponse.json(hiapiError.body, { status: hiapiError.status });
     const message = error instanceof Error ? error.message : "Generation request failed";
     const friendlyMessage = /fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|network|TLS/i.test(message)
       ? "视频生成服务连接 KIE 失败，请检查服务器网络、KIE 接口地址和你的 KIE API Key 配置。"
@@ -321,6 +324,8 @@ export async function GET(request: Request) {
     console.error("Generation job status error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json(kieError.body, { status: kieError.status });
+    const hiapiError = hiapiErrorResponse(error);
+    if (hiapiError) return NextResponse.json(hiapiError.body, { status: hiapiError.status });
     return NextResponse.json({ error: error instanceof Error ? error.message : "Status request failed" }, { status: 500 });
   }
 }

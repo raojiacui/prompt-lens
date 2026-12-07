@@ -6,6 +6,7 @@ import { resolveGenerationStatusKey } from "@/lib/billing/generation-key";
 import { db, videoGeneration } from "@/lib/db";
 import { and, eq } from "drizzle-orm";
 import { kieErrorResponse } from "@/lib/reference-video/kie-veo";
+import { hiapiErrorResponse } from "@/lib/ai/hiapi-client";
 import { reconcileVideoDelivery, publicVideoRecord } from "@/lib/safety/video-output-delivery";
 import { requiresVideoOutputModeration } from "@/lib/safety/video-output-moderation";
 
@@ -80,6 +81,8 @@ export async function GET(request: NextRequest) {
     console.error("[video-generate/status] Error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json({ ...kieError.body, status: "unknown" }, { status: kieError.status });
+    const hiapiError = hiapiErrorResponse(error);
+    if (hiapiError) return NextResponse.json({ ...hiapiError.body, status: "unknown" }, { status: hiapiError.status });
     const message = error instanceof Error ? error.message : "Video generation status query failed";
     const status = message.includes("KIE_API_KEY") ? 500 : 502;
     return NextResponse.json(

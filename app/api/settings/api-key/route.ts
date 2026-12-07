@@ -6,6 +6,7 @@ import { encryptApiKey, decryptApiKey, isValidEncryptedKey } from "@/lib/utils/e
 
 import { isUserProvider, USER_PROVIDERS } from "@/lib/ai/providers";
 import { listInfistarModels } from "@/lib/ai/infistar-client";
+import { listHiapiModels } from "@/lib/ai/hiapi-client";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 
 export async function GET(request: NextRequest) {
@@ -90,6 +91,7 @@ export async function POST(request: NextRequest) {
     // These read-only provider endpoints do not invoke paid model inference.
     try {
       if (provider === "infistar") await listInfistarModels(apiKey.trim(), { refresh: true });
+      else if (provider === "hiapi") await listHiapiModels(apiKey.trim(), { refresh: true });
       else {
         const base = (process.env.KIE_AI_BASE_URL || process.env.KIE_API_BASE_URL || "https://api.kie.ai").replace(/\/$/, "");
         const response = await fetch(`${base}/api/v1/chat/credit`, { headers: { Authorization: `Bearer ${apiKey.trim()}` }, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15_000) });

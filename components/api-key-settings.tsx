@@ -19,7 +19,7 @@ export function ApiKeySettings() {
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [preferred, setPreferred] = useState<UserProvider | null>(null);
-  const [drafts, setDrafts] = useState<Record<UserProvider, string>>({ infistar: "", kie: "" });
+  const [drafts, setDrafts] = useState<Record<UserProvider, string>>({ infistar: "", kie: "", hiapi: "" });
   const [busy, setBusy] = useState<string | null>(null);
   const [notices, setNotices] = useState<Partial<Record<UserProvider | "global", Notice>>>({});
   const notify = (provider: UserProvider | "global", notice: Notice) => setNotices(value => ({ ...value, [provider]: notice }));
@@ -55,7 +55,8 @@ export function ApiKeySettings() {
   return <div className="space-y-6">
     <div className="max-w-2xl"><h2 className="text-xl font-semibold text-[var(--color-text-primary)]" style={{ fontFamily: "var(--font-heading)" }}>{t("apiKey")}</h2><p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{t("addDesc")}</p></div>
     {notices.global && <p role="alert" className="text-sm text-[var(--color-error)]">{notices.global.text}</p>}
-    {USER_PROVIDERS.map(provider => {
+    {/* The HiAPI card (copy, logo, links) is designed by the maintainers; until then it is not listed. */}
+    {USER_PROVIDERS.filter(provider => provider !== "hiapi").map(provider => {
       const saved = keys.filter(key => key.provider === provider);
       const key = saved[0]; const current = preferred === provider;
       const name = provider === "infistar" ? (locale === "en" ? "Infistar" : "无限星河 Infistar") : "KIE";

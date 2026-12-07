@@ -3,7 +3,7 @@ import { assertPromptAllowed, promptModerationHttpFailure } from "@/lib/safety/w
 import { auth } from "@/lib/auth";
 import {
   createVideoProvider,
-  DEFAULT_KIE_VIDEO_MODEL,
+  defaultVideoModel,
   DEFAULT_VIDEO_PROVIDER,
 } from "@/lib/ai/video-provider";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
@@ -13,12 +13,14 @@ import { getModelById, routeModel, type ModelRegistryEntry } from "@/lib/ai/mode
 import { resolveApiKeyForFeature } from "@/lib/billing/platform-access";
 import { generationKeyFingerprint } from "@/lib/billing/generation-key";
 import { kieErrorResponse } from "@/lib/reference-video/kie-veo";
+import { hiapiErrorResponse } from "@/lib/ai/hiapi-client";
+import type { UserProvider } from "@/lib/ai/providers";
 import { publicVideoRecord } from "@/lib/safety/video-output-delivery";
 
 const VIDEO_GENERATE_LIMIT = { limit: 3, windowMs: 60000 };
 const MIN_VIDEO_DURATION = 4;
 
-function selectedGenerationModel(value: unknown, provider: "kie" | "infistar") {
+function selectedGenerationModel(value: unknown, provider: UserProvider) {
   if (typeof value === "string" && value.trim() && value.trim() !== "auto") {
     const model = getModelById(value.trim());
     if (model?.category === "video_generation" && model.provider === provider) return model;
@@ -84,10 +86,10 @@ export async function POST(request: NextRequest) {
     const aspectRatio = parseAspectRatio(body?.aspectRatio, selectedModel);
     const resolution = typeof body?.resolution === "string" ? body.resolution : undefined;
     const negativePrompt = typeof body?.negativePrompt === "string" ? body.negativePrompt : undefined;
-    const model = selectedModel?.providerModelId || (provider === "infistar" ? "doubao-seedance-2.0-mini" : DEFAULT_KIE_VIDEO_MODEL);
+    const model = selectedModel?.providerModelId || defaultVideoModel(provider);
 
     if (!keyAccess.apiKey || (commercialEnabled && keyAccess.source !== "user")) {
-      return NextResponse.json({ error: "视频生成需要先在设置里配置你自己的 Infistar 或 KIE API Key。平台不再提供视频生成额度。", code: "KIE_BYOK_REQUIRED" }, { status: 402 });
+      return NextResponse.json({ error: "视频生成需要先在设置里配置你自己的 Infistar、KIE 或 HiAPI API Key。平台不再提供视频生成额度。", code: "KIE_BYOK_REQUIRED" }, { status: 402 });
     }
 
 
@@ -133,6 +135,8 @@ export async function POST(request: NextRequest) {
     console.error("[video-generate] Error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json(kieError.body, { status: kieError.status });
+    const hiapiError = hiapiErrorResponse(error);
+    if (hiapiError) return NextResponse.json(hiapiError.body, { status: hiapiError.status });
     const message = error instanceof Error ? error.message : "Video generation task creation failed";
     const status = message.includes("KIE_API_KEY") ? 500 : 502;
     return NextResponse.json(

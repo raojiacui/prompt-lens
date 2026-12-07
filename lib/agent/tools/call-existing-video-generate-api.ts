@@ -3,13 +3,14 @@ import { assertPromptAllowed } from "@/lib/safety/waffo-prompt-scan";
 import type { ToolDefinition } from "../types";
 import { logTool, ok, fail } from "./shared";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
+import { DEFAULT_HIAPI_VIDEO_MODEL } from "@/lib/ai/hiapi-models";
 
 const inputSchema = z.object({
   prompt: z.string().min(1).max(4000),
   negativePrompt: z.string().max(2000).optional(),
   duration: z.number().int().min(3).max(15).optional(),
   resolution: z.string().max(20).optional(),
-  provider: z.enum(["infistar", "kie"]).optional(),
+  provider: z.enum(["infistar", "kie", "hiapi"]).optional(),
 });
 
 /**
@@ -60,7 +61,7 @@ export const callExistingVideoGenerateApiTool: ToolDefinition = {
             label: "Configure API key & generate",
             action: "open_tab",
             tab: "settings",
-            description: "Add an Infistar or KIE API key in Settings, then generate from the Video Generate tab.",
+            description: "Add an Infistar, KIE or HiAPI API key in Settings, then generate from the Video Generate tab.",
           },
         };
         await ctx.saveArtifact({ type: "other", title: "Video Generation (needs API key)", content: nextAction, metadata: {} });
@@ -79,7 +80,7 @@ export const callExistingVideoGenerateApiTool: ToolDefinition = {
       const { generationKeyFingerprint } = await import("@/lib/billing/generation-key");
       await db.insert(videoGeneration).values({
         userId: ctx.userId, taskId: result.taskId, provider: providerName,
-        prompt: parsed.data.prompt, model: providerName === "infistar" ? "doubao-seedance-2.0-mini" : "bytedance/seedance-2-fast",
+        prompt: parsed.data.prompt, model: providerName === "infistar" ? "doubao-seedance-2.0-mini" : providerName === "hiapi" ? DEFAULT_HIAPI_VIDEO_MODEL : "bytedance/seedance-2-fast",
         duration: parsed.data.duration ?? 5, resolution: parsed.data.resolution ?? "720p", status: "pending",
         rawResponse: { ...(result.raw as Record<string, unknown>), billing: { provider: providerName, keySource: "user", keyFingerprint: generationKeyFingerprint(effectiveKey), chargedCredits: 0 } },
       });
