@@ -228,6 +228,8 @@ export const apiProviderEnum = pgEnum("api_provider", [
   "gemini",  // Google Gemini
   "openrouter", // OpenRouter
   "kie",     // Kie.ai 视频生成
+  // Requires a maintainer-applied migration: ALTER TYPE api_provider ADD VALUE 'hiapi';
+  "hiapi",   // HiAPI
 ]);
 
 export const userApiKeys = pgTable(
