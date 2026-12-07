@@ -5,6 +5,7 @@
 
 import { createProviderVideo, getProviderVideoStatus } from "./video-client";
 import type { UserProvider } from "./providers";
+import { DEFAULT_HIAPI_VIDEO_MODEL } from "./hiapi-models";
 
 // ============ 类型定义 ============
 
@@ -50,6 +51,10 @@ export type VideoProviderName = UserProvider;
 
 export const DEFAULT_KIE_VIDEO_MODEL = "bytedance/seedance-2-fast";
 
+export function defaultVideoModel(provider: UserProvider) {
+  return provider === "infistar" ? "doubao-seedance-2.0-mini" : provider === "hiapi" ? DEFAULT_HIAPI_VIDEO_MODEL : DEFAULT_KIE_VIDEO_MODEL;
+}
+
 export class ConfiguredVideoProvider implements VideoProvider {
   private apiKey: string;
 
@@ -63,7 +68,7 @@ export class ConfiguredVideoProvider implements VideoProvider {
       duration: input.duration,
       resolution: input.resolution,
       negativePrompt: input.negativePrompt,
-      model: input.model || (this.name === "infistar" ? "doubao-seedance-2.0-mini" : DEFAULT_KIE_VIDEO_MODEL),
+      model: input.model || defaultVideoModel(this.name),
       aspectRatio: input.aspectRatio,
     }, this.apiKey);
 

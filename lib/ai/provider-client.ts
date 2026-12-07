@@ -1,5 +1,6 @@
 import { requestKieChat } from "./kie-client";
 import { requestInfistarChat } from "./infistar-client";
+import { requestHiapiChat } from "./hiapi-client";
 import type { UserProvider } from "./providers";
 import { inlineAnalysisImages } from "./analysis-images";
 import { KieRequestError } from "./kie-client";
@@ -13,5 +14,6 @@ export async function requestProviderChat(input: Parameters<typeof requestKieCha
   const remaining = budget - (Date.now() - startedAt);
   if (remaining <= 0) throw new KieRequestError("Analysis image preparation timed out", undefined, "not_sent");
   const prepared = { ...input, messages, timeoutMs: remaining };
+  if (input.provider === "hiapi") return requestHiapiChat(prepared);
   return input.provider === "infistar" ? requestInfistarChat(prepared) : requestKieChat(prepared);
 }

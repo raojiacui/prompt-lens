@@ -17,7 +17,7 @@ export async function getUserCredential(userId: string, provider?: UserProvider)
   });
   // Existing KIE users keep their provider until they explicitly switch it.
   const preferred = records.find(record => record.isPreferred)?.provider
-    || (records.some(record => record.provider === "kie") ? "kie" : "infistar");
+    || (records.some(record => record.provider === "kie") ? "kie" : records.some(record => record.provider === "infistar") ? "infistar" : records[0]?.provider);
   const record = records.find(record => record.provider === preferred);
   if (!record) return null;
   const apiKey = decodeStoredApiKey(record.apiKey);

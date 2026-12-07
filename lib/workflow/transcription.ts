@@ -133,6 +133,8 @@ async function fetchKieTask(apiKey: string, taskId: string) {
 export async function transcribeMedia(input: TranscriptionInput): Promise<TranscriptionResult | null> {
   if (!input.apiKey) return null;
   if (input.provider === "infistar") return transcribeInfistarMedia(input);
+  // HiAPI has no timestamped speech-to-text model; callers record transcription as unavailable.
+  if (input.provider === "hiapi") return null;
   const selected = resolveModelSelection(
     "audio",
     { mode: input.modelMode, modelId: input.modelId, priority: input.modelPriority || "balanced" },
