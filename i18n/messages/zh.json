@@ -246,7 +246,8 @@
     "partnerKieDescription": "视频、图像与音乐创作 API，涵盖 Veo、Kling、Seedance 等视频模型。按量付费，无月费，积分不过期，生成任务失败不收费。",
     "partnerKieBenefit": "新用户登录并创建 API Key 后可领取 80 KIE 试用积分，在 Playground 体验模型。",
     "partnerHiapiDescription": "聚合 OpenAI、Google、Runway、Suno 等供应商，支持图像、视频、音乐和文本生成；提供 OpenAI 兼容接口及 MCP、Skills 接入。按量付费，无最低消费。",
-    "partnerHiapiBenefit": "新用户注册自动赠送 200 HiAPI 积分，无需兑换码，可用于 API 调用和 Playground。"
+    "partnerHiapiBenefit": "新用户注册自动赠送 200 HiAPI 积分，无需兑换码，可用于 API 调用和 Playground。",
+    "partnerPreviewHint": "预览模式：刷新首页后重新显示"
   },
   "language": {
     "switch": "切换语言",

@@ -247,7 +247,8 @@
     "partnerKieDescription": "Video, image and music APIs, including Veo, Kling and Seedance video models. Pay as you go with no monthly fee, non-expiring credits and no charge for failed generation tasks.",
     "partnerKieBenefit": "New users can claim 80 KIE trial credits after signing in and creating an API key, to try models in the Playground.",
     "partnerHiapiDescription": "Image, video, music and text models from OpenAI, Google, Runway and Suno. OpenAI-compatible endpoints, plus MCP and Skills integration. Usage-based billing with no minimum spend.",
-    "partnerHiapiBenefit": "New accounts automatically receive 200 HiAPI credits; no redemption code needed. Use them for API calls and the Playground."
+    "partnerHiapiBenefit": "New accounts automatically receive 200 HiAPI credits; no redemption code needed. Use them for API calls and the Playground.",
+    "partnerPreviewHint": "Preview: reload the homepage to show again"
   },
   "language": {
     "switch": "Switch language",
