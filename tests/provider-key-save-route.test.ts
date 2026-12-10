@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ session: vi.fn(), models: vi.fn(), limit: vi.fn(), transaction: vi.fn(), findMany: vi.fn(), insert: vi.fn(), update: vi.fn(), encrypt: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
+vi.mock("@/lib/ai/hiapi-client", () => ({ listHiapiModels: mocks.models }));
 vi.mock("@/lib/ai/infistar-client", () => ({ listInfistarModels: mocks.models }));
 vi.mock("@/lib/utils/rate-limit", () => ({ checkRateLimit: mocks.limit }));
 vi.mock("@/lib/utils/encryption", () => ({ encryptApiKey: mocks.encrypt, decryptApiKey: vi.fn(), isValidEncryptedKey: vi.fn() }));
@@ -97,4 +98,11 @@ it("saves an authenticated KIE key with zero balance using only its read-only en
   expect(fetcher.mock.calls[0][1].body).toBeUndefined();
   expect(mocks.models).not.toHaveBeenCalled();
   expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ provider: "kie" }));
+});
+
+it("verifies and encrypts a HiAPI key without changing the preferred provider", async () => {
+  const response = await POST(request({ provider: "hiapi", apiKey: key }));
+  expect(response.status).toBe(200); expect(mocks.models).toHaveBeenCalledWith(key, { refresh: true });
+  expect(mocks.insert).toHaveBeenCalledWith({ userId: "owner", provider: "hiapi", apiKey: "encrypted-fixture", isActive: true });
+  expect(JSON.stringify(await response.json())).not.toContain(key);
 });
