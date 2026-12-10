@@ -13,6 +13,8 @@ import { CTASection } from "@/components/landing/cta-section";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { PartnerDialog } from "@/components/landing/partner-dialog";
 
+import { isPartnerDialogPreview } from "@/lib/partner-dialog";
+
 export default async function HomePage() {
   const headersList = await headers();
   const session = await auth.api.getSession({ headers: headersList }).catch(() => null);
@@ -20,7 +22,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-base)]">
-      <PartnerDialog />
+      <PartnerDialog previewEveryVisit={isPartnerDialogPreview(process.env.VERCEL_PROJECT_ID, process.env.PARTNER_DIALOG_PREVIEW_ALWAYS_SHOW)} />
       <div className="relative">
       <SiteHeader user={session?.user ?? null} />
       <main>

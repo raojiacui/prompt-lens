@@ -13,7 +13,7 @@ const partners = [
   { name: "HiAPI", logo: "/partners/hiapi-logo.svg", href: HIAPI_REGISTRATION_URL },
 ] as const;
 
-export function PartnerDialog() {
+export function PartnerDialog({ previewEveryVisit = false }: { previewEveryVisit?: boolean }) {
   const t = useTranslations("home");
   const settings = useTranslations("settings");
   const titleId = useId();
@@ -23,6 +23,7 @@ export function PartnerDialog() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (previewEveryVisit) { setOpen(true); return; }
     function checkDay() {
       if (document.hidden) return;
       let stored: string | null = null;
@@ -44,7 +45,7 @@ export function PartnerDialog() {
       document.removeEventListener("visibilitychange", checkDay);
       window.removeEventListener("storage", syncDismissal);
     };
-  }, []);
+  }, [previewEveryVisit]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -60,6 +61,7 @@ export function PartnerDialog() {
   }, [open]);
 
   function dismiss() {
+    if (previewEveryVisit) { setOpen(false); return; }
     const day = partnerDialogDay();
     dismissedDay.current = day;
     try { localStorage.setItem(PARTNER_DIALOG_DISMISS_KEY, day); } catch { /* Keep the dismissal in memory for this visit. */ }
@@ -109,7 +111,7 @@ export function PartnerDialog() {
           <p className="border-t border-[#e5dbcf] py-3 text-xs leading-relaxed text-[#756052]">{t("partnerBenefitsNote")}</p>
         </div>
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-[#e5dbcf] px-5 py-3">
-          <p className="text-xs leading-relaxed text-[#756052]">{t("partnerDismissHint")}</p>
+          <p className="text-xs leading-relaxed text-[#756052]">{t(previewEveryVisit ? "partnerPreviewHint" : "partnerDismissHint")}</p>
           <button type="button" onClick={dismiss} className="min-h-11 shrink-0 rounded-lg bg-[#aa4d32] px-4 py-2 text-sm font-semibold text-white hover:bg-[#913d26] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b422a]">{t("partnerContinue")}</button>
         </footer>
       </div>

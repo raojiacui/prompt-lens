@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPartnerDialogDismissed, partnerDialogDay } from "@/lib/partner-dialog";
+import { isPartnerDialogDismissed, partnerDialogDay, isPartnerDialogPreview } from "@/lib/partner-dialog";
 
 describe("daily partner dialog dismissal", () => {
   it("uses a zero-padded visitor-local calendar date", () => {
@@ -18,5 +18,16 @@ describe("daily partner dialog dismissal", () => {
   });
   it.each([null, "closed", "2026-12-9", "9999-12-31", "invalid"])("ignores missing, stale or invalid preference: %s", value => {
     expect(isPartnerDialogDismissed(value, new Date(2026, 11, 10))).toBe(false);
+  });
+});
+
+describe("test-only partner preview", () => {
+  it.each([
+    ["prj_wGvOLlXsOzpVUGZiK3spsAIxXAjI", "true", true],
+    ["prj_wGvOLlXsOzpVUGZiK3spsAIxXAjI", undefined, false],
+    ["prj_LA38e0saqqVw1OkQ95AyoMx5vjIV", "true", false],
+    [undefined, "true", false],
+  ])("gates project %s flag %s", (project, flag, expected) => {
+    expect(isPartnerDialogPreview(project, flag)).toBe(expected);
   });
 });
