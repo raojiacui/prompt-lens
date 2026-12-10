@@ -34,7 +34,6 @@ export function buildHiapiVideoTask(input: KieVideoGenerationRequest, media: Vid
   const textRoute = model.providerModelId;
 
   if (family === "Seedance") {
-    if (video) return { model: "seedance-2.5/reference-to-video", input: { prompt, duration, resolution, reference_video_urls: [video], ...(images.length ? { reference_image_urls: images } : {}), ...(ratio ? { aspect_ratio: ratio } : {}), generate_audio: audio } };
     // Image-to-video only accepts an adaptive ratio, following the first frame.
     if (images.length) return { model: "seedance-2.5/image-to-video", input: { prompt, duration, resolution, ...(images.length === 1 ? { first_frame_url: images[0] } : { reference_image_urls: images }), generate_audio: audio } };
     return { model: textRoute, input: { prompt, duration, resolution, ...(ratio ? { aspect_ratio: ratio } : {}), generate_audio: audio } };

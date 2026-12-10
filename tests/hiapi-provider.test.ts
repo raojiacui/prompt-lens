@@ -43,7 +43,8 @@ describe("provider registration", () => {
     expect(defaultVideoModel("kie")).toBe("bytedance/seedance-2-fast");
   });
   it("resolves HiAPI video choices for each kind of reference material", () => {
-    expect(resolveGenerationModel("seedance-2.5/text-to-video", { hasImages: true, hasVideo: true }).id).toBe("hiapi-seedance-2-5");
+    expect(resolveGenerationModel("wan3.0-video", { hasImages: true, hasVideo: true }).id).toBe("hiapi-wan-3");
+    expect(() => resolveGenerationModel("seedance-2.5/text-to-video", { hasImages: false, hasVideo: true })).toThrow("GENERATION_MATERIALS_UNSUPPORTED");
     expect(() => resolveGenerationModel("veo-3.1-lite/text-to-video", { hasImages: false, hasVideo: true })).toThrow("GENERATION_MATERIALS_UNSUPPORTED");
   });
   it("maps the shared analysis model IDs onto HiAPI chat models", () => {
@@ -56,14 +57,13 @@ describe("provider registration", () => {
 
 describe("video task mapping", () => {
   const none = { images: [] as string[] };
-  it("maps Seedance 2.5 text, first-frame, multi-image and reference-video requests", () => {
+  it("maps Seedance 2.5 text, first-frame and multi-image requests", () => {
     expect(buildHiapiVideoTask({ prompt: "p", model: "seedance-2.5/text-to-video", duration: 4, resolution: "720P", aspectRatio: "16:9" }, none))
       .toEqual({ model: "seedance-2.5/text-to-video", input: { prompt: "p", duration: 4, resolution: "720p", aspect_ratio: "16:9", generate_audio: false } });
     expect(buildHiapiVideoTask({ prompt: "p", model: "hiapi-seedance-2-5", duration: 5, aspectRatio: "16:9", generateAudio: true }, { images: ["i1"] }))
       .toEqual({ model: "seedance-2.5/image-to-video", input: { prompt: "p", duration: 5, resolution: "720p", first_frame_url: "i1", generate_audio: true } });
     expect(buildHiapiVideoTask({ prompt: "p", model: "hiapi-seedance-2-5", duration: 5 }, { images: ["i1", "i2"] }).input).toMatchObject({ reference_image_urls: ["i1", "i2"] });
-    expect(buildHiapiVideoTask({ prompt: "p", model: "hiapi-seedance-2-5", duration: 5 }, { images: ["i1"], video: "v1" }))
-      .toEqual({ model: "seedance-2.5/reference-to-video", input: { prompt: "p", duration: 5, resolution: "720p", reference_video_urls: ["v1"], reference_image_urls: ["i1"], generate_audio: false } });
+    expect(() => buildHiapiVideoTask({ prompt: "p", model: "hiapi-seedance-2-5", duration: 5 }, { images: ["i1"], video: "v1" })).toThrow("参考视频");
   });
   it("maps Kling 4.0 Flash to its image and reference routes", () => {
     expect(buildHiapiVideoTask({ prompt: "p", model: "hiapi-kling-4-flash", duration: 3, aspectRatio: "21:9" }, none))
@@ -178,7 +178,7 @@ describe("task submission and result delivery", () => {
   it("signs owned reference media before submitting and never forwards foreign hosts", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ code: 200, data: { taskId: "tk-video" } }));
     vi.stubGlobal("fetch", fetcher);
-    await createHiapiVideo({ prompt: "p", model: "hiapi-seedance-2-5", duration: 5, imageUrls: [R2_IMAGE], referenceVideoUrl: R2_VIDEO }, KEY, context);
+    await createHiapiVideo({ prompt: "p", model: "hiapi-wan-3", duration: 5, resolution: "720p", imageUrls: [R2_IMAGE], referenceVideoUrl: R2_VIDEO }, KEY, context);
     expect(storage.access).toHaveBeenCalledWith(context, R2_IMAGE, "image");
     expect(storage.access).toHaveBeenCalledWith(context, R2_VIDEO, "video");
     expect(JSON.parse(fetcher.mock.calls[0][1].body).input).toMatchObject({
