@@ -204,6 +204,13 @@
                         "when": 1795392000000,
                         "tag": "0028_expiring_admin_entitlements",
                         "breakpoints": true
+                    },
+                    {
+                        "idx": 29,
+                        "version": "7",
+                        "when": 1796860800000,
+                        "tag": "0029_hiapi_byok",
+                        "breakpoints": true
                     }
                 ]
 }

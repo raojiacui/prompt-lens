@@ -143,6 +143,7 @@ describe("HTTP client and error handling", () => {
     const error = await submitHiapiTask(KEY, "nano-banana-2", { prompt: "p" }).catch(e => e);
     expect(error).toMatchObject({ kind: "timeout", outcome: "unknown" });
     expect(hiapiErrorResponse(error)?.status).toBe(504);
+    expect(hiapiErrorResponse(error)?.body).toMatchObject({ outcome: "unknown" });
   });
   it("submits tasks with the Bearer key and the documented body", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ code: 200, data: { taskId: "tk-hiapi-1" } }));

@@ -5,6 +5,7 @@ import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { assertPromptAllowed, promptModerationHttpFailure } from "@/lib/safety/waffo-prompt-scan";
 import { isModerationProject } from "@/lib/safety/moderation-project";
 import { createHiapiImage, getHiapiImageStatus } from "@/lib/ai/adapters/hiapi-image";
+import { createHiapiImageTaskSigner, verifyHiapiImageTaskReceipt } from "@/lib/ai/hiapi-image-receipt";
 import { hiapiErrorResponse } from "@/lib/ai/hiapi-client";
 
 export const runtime = "nodejs";
@@ -14,8 +15,8 @@ const optionalString = (value: unknown) => typeof value === "string" && value.tr
 
 /**
  * Text-to-image and image-to-image with the user's own HiAPI Key (BYOK only).
- * The provider task is tied to that Key, so status queries can only read the
- * caller's own HiAPI tasks. Results are copied to our storage before returning.
+ * A signed receipt binds each task to our user and the original Key; HiAPI itself
+ * isolates provider accounts, not this site's users. Results are copied to our storage.
  */
 async function hiapiCredential(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -26,6 +27,7 @@ async function hiapiCredential(request: NextRequest) {
 }
 
 function errorResponse(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message === "HIAPI_IMAGE_RECEIPT_UNAVAILABLE") return NextResponse.json({ error: "图片生成暂时不可用。", code: "IMAGE_GENERATION_UNAVAILABLE" }, { status: 503 });
   const hiapiError = hiapiErrorResponse(error);
   if (hiapiError) return NextResponse.json(hiapiError.body, { status: hiapiError.status });
   return NextResponse.json({ error: fallback }, { status: 502 });
@@ -46,12 +48,13 @@ export async function POST(request: NextRequest) {
     const imageUrls = Array.isArray(body?.imageUrls) ? body.imageUrls.filter((url): url is string => typeof url === "string" && /^https?:\/\//i.test(url)) : [];
     const model = optionalString(body?.model);
 
+    const signTask = createHiapiImageTaskSigner(access.userId, access.apiKey);
     await assertPromptAllowed(prompt, { userId: access.userId });
     const result = await createHiapiImage({
       prompt, model, imageUrls,
       aspectRatio: optionalString(body?.aspectRatio), resolution: optionalString(body?.resolution),
     }, access.apiKey, { userId: access.userId, projectId: optionalString(body?.projectId) });
-    return NextResponse.json({ success: true, provider: "hiapi", taskId: result.taskId, status: "generating" });
+    return NextResponse.json({ success: true, provider: "hiapi", taskId: result.taskId, receipt: signTask(result.taskId), status: "generating" });
   } catch (error) {
     const moderation = promptModerationHttpFailure(error);
     if (moderation) return NextResponse.json(moderation.body, { status: moderation.status });
@@ -62,10 +65,15 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    if (isModerationProject()) return NextResponse.json({ error: "当前站点尚未开放图片生成。", code: "IMAGE_OUTPUT_MODERATION_UNAVAILABLE" }, { status: 403 });
     const taskId = request.nextUrl.searchParams.get("taskId") || "";
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(taskId)) return NextResponse.json({ error: "Missing taskId" }, { status: 400 });
     const access = await hiapiCredential(request);
     if (access.response) return access.response;
+    const receipt = request.nextUrl.searchParams.get("receipt") || "";
+    if (!verifyHiapiImageTaskReceipt(receipt, access.userId, access.apiKey, taskId)) return NextResponse.json({ error: "无权查询此图片任务。", code: "HIAPI_INVALID_TASK_RECEIPT" }, { status: 403 });
+    const { allowed } = await checkRateLimit(`image-generate-status:${access.userId}`, 60, 60_000);
+    if (!allowed) return NextResponse.json({ error: "查询过于频繁，请稍后再试。" }, { status: 429 });
     const status = await getHiapiImageStatus(taskId, access.apiKey);
     return NextResponse.json({ provider: "hiapi", taskId, status: status.state, imageUrls: status.imageUrls, error: status.error },
       { headers: { "Cache-Control": "private, no-store" } });

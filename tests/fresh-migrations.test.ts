@@ -14,6 +14,7 @@ it("migrates an empty database and protects all application tables", async () =>
         catch (error) { throw new Error(`${entry.tag}: ${error instanceof Error ? error.message : error}`); }
       }
     }
+    expect((await client.query("SELECT 'hiapi'::api_provider AS provider")).rows).toEqual([{ provider: "hiapi" }]);
     const tables = await client.query<{ name: string; protected: boolean }>("SELECT relname AS name, relrowsecurity AS protected FROM pg_class JOIN pg_namespace ON pg_namespace.oid = relnamespace WHERE nspname = 'public' AND relkind = 'r'");
     expect(tables.rows).toHaveLength(41);
     expect(tables.rows.every((table) => table.protected)).toBe(true);
