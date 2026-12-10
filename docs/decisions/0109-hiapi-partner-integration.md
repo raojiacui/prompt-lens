@@ -40,3 +40,16 @@
 ## 首页展示调整
 
 负责人随后要求用每日可关闭弹窗替代三供应商横幅，交互与验证见 ADR 0110。保持先不推送约束，原有供应商配置、计费与后端修复不变。
+
+
+## 2026-12-10 测试站 Git 发布
+
+负责人明确授权将原 PR 与本地修复一并推送测试站，要求不动主站，取代此前暂不推送的限制。确认 staging/v2 基线 b501751 是本地已验证 d3197a7 的祖先后，一次普通快进推送 HEAD:staging/v2，保留合作方原提交；GitHub PR #25 随后显示 merged=true。没有单独部署未修复的 PR，也没有 CLI 上传或手动提升。
+
+独立 Supabase 测试项目 prompt-lens-v2-test（mwczjgflbmzgvebfilnf）先查 api_provider 原枚举，再经连接器应用 hiapi_byok_provider：仅添加 hiapi 枚举，复查存在。未修改正式数据库、用户权益或业务数据。整包导出 Vercel 环境变量曾被自动审批拒绝，理由为会把敏感密钥写入本地；未重试或绕过，改用无需导出密钥的数据库连接器完成迁移。
+
+远端 staging/v2 SHA=d3197a765dcc9a219090eb8842dfd4337e380836。测试域名 https://prompt-lens-v2-test.vercel.app 对应部署 dpl_C3Wp4KjVLUFMfuhXB6AQXkFj4TfA，READY，source=git，分支和 SHA 均匹配。正式分支仍为 ec027984188a76167c4d32ca11fbec927bbe33f7，https://prompt-lens.cc.cd 发布前后部署 ID 均为 dpl_ChUk6WvF9MYdConsQFBbRdmBgNvZ，未改变。
+
+部署后检查：首页未登录按正常受邀限制进入登录页，返回 200；HiAPI 图标返回 200；模型目录与图片查询匿名访问返回 401；get-session 返回 200/null。构建成功，检查期间本部署 error/fatal 日志查询无记录。未降低邀请名单、关闭审核或绕过登录。
+
+本机直接访问测试域名遭连接/DNS 超时，线上 HTTP 检查改由 Vercel 连接器完成（连接器可创建/复用短期部署分享链接，仅测试部署）。线上没有借用本地模拟会话；中英文弹窗及交互依据发布前 30 项本地浏览器回归，不能宣称本轮线上交互通过。受邀账号真实登录、真实 HiAPI Key 的分析/出片/保存/账单链路仍待验收。此发布记录仅本地提交，避免为文档再次触发应用部署。
