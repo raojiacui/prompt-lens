@@ -131,6 +131,10 @@ export async function submitHiapiTask(apiKey: string, model: string, input: Reco
   return { taskId, raw: raw as Record<string, unknown> };
 }
 
+/** Stop waiting on tasks that never reach a terminal state, including unknown future statuses. */
+export const HIAPI_TASK_DEADLINE_MS = 2 * 60 * 60 * 1000;
+export const HIAPI_CLIENT_TIMEOUT = "CLIENT_TIMEOUT";
+
 export function hiapiTaskState(status: unknown): HiapiTaskState {
   if (status === "success") return "success";
   if (status === "fail") return "fail";
@@ -146,7 +150,14 @@ export async function getHiapiTask(apiKey: string, taskId: string): Promise<Hiap
     ? data.output.filter((item): item is HiapiTaskOutput => typeof item?.url === "string" && typeof item?.type === "string")
     : [];
   const error = data.error && typeof data.error === "object" ? data.error as { code?: unknown } : undefined;
-  return { taskId, state: hiapiTaskState(data.status), outputs, errorCode: typeof error?.code === "string" ? error.code : undefined, raw };
+  let state = hiapiTaskState(data.status);
+  let errorCode = typeof error?.code === "string" ? error.code : undefined;
+  // data.created is Unix seconds. A missing timestamp falls back to HiAPI's own TASK_TIMEOUT.
+  const createdMs = typeof data.created === "number" ? data.created * 1000 : NaN;
+  if ((state === "queued" || state === "processing") && Date.now() - createdMs > HIAPI_TASK_DEADLINE_MS) {
+    state = "fail"; errorCode = HIAPI_CLIENT_TIMEOUT;
+  }
+  return { taskId, state, outputs, errorCode, raw };
 }
 
 /** Bounded, user-safe failure text. Upstream failure messages are not forwarded. */
@@ -154,5 +165,6 @@ export function hiapiTaskFailureMessage(errorCode: string | undefined, media: "i
   const label = media === "image" ? "图片" : "视频";
   if (errorCode === "CONTENT_POLICY_VIOLATION") return `HiAPI 判定${label}内容不符合内容安全要求，已终止此任务。请修改提示词或素材后重试。`;
   if (errorCode === "TASK_TIMEOUT") return `HiAPI ${label}生成超时，请稍后重试。`;
+  if (errorCode === HIAPI_CLIENT_TIMEOUT) return `HiAPI ${label}任务超过 2 小时仍未完成，已停止等待。若之后在 HiAPI 控制台看到结果，可在那里查看。`;
   return `HiAPI ${label}生成失败，可在 HiAPI 控制台查看任务详情。`;
 }
