@@ -11,7 +11,7 @@ import { FAQSection } from "@/components/landing/faq-section";
 import { PricingSection } from "@/components/landing/pricing-section";
 import { CTASection } from "@/components/landing/cta-section";
 import { SiteFooter } from "@/components/landing/site-footer";
-import { ProviderAnnouncement } from "@/components/landing/provider-announcement";
+import { PartnerDialog } from "@/components/landing/partner-dialog";
 
 export default async function HomePage() {
   const headersList = await headers();
@@ -20,7 +20,7 @@ export default async function HomePage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg-base)]">
-      <ProviderAnnouncement />
+      <PartnerDialog />
       <div className="relative">
       <SiteHeader user={session?.user ?? null} />
       <main>
