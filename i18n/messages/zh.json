@@ -239,7 +239,16 @@
     "announcementKieOffer": "新用户可领取 80 免费试用积分",
     "announcementHiapiOffer": "多模态分析与视频创作 · 自带 Key",
     "announcementRegister": "前往注册",
-    "announcementClose": "关闭合作伙伴公告"
+    "announcementClose": "关闭合作伙伴弹窗",
+    "partnerDialogTitle": "三家伙伴，更多创作选择",
+    "partnerDialogDescription": "了解我们的合作供应商。使用自己的 API Key，在设置中选择适合你的服务。",
+    "partnerInfistarCategory": "模型聚合与编码",
+    "partnerKieCategory": "视频生成与编辑",
+    "partnerHiapiCategory": "分析与视频创作",
+    "partnerNew": "新伙伴",
+    "partnerVisitProvider": "前往 {provider} 注册",
+    "partnerDismissHint": "关闭后，今天不再提示；明天再来时会重新显示。",
+    "partnerContinue": "继续浏览首页"
   },
   "language": {
     "switch": "切换语言",

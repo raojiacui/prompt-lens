@@ -16,64 +16,6 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: "better-auth.session_data", value: Buffer.from(JSON.stringify({ session, expiresAt, signature })).toString("base64url"), domain: hostname, path: "/" }]);
 });
 
-for (const width of [1440, 390]) {
-  test(`announcement reappears on reload and re-entry at ${width}px`, async ({ page, context }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await context.addCookies([{ name: "NEXT_LOCALE", value: "zh", domain: new URL(String(test.info().project.use.baseURL || "http://localhost:3000")).hostname, path: "/" }]);
-    // Users who dismissed the previous release must also see the announcement again.
-    await context.addCookies([{ name: "promptlens-infistar-announcement-v1", value: "closed", domain: new URL(String(test.info().project.use.baseURL || "http://localhost:3000")).hostname, path: "/" }]);
-    await page.goto("/");
-    const banner = page.getByRole("complementary", { name: "合作伙伴公告" });
-    await expect(banner).toBeVisible();
-    const infistarLink = banner.getByRole("link", { name: /Infistar/ });
-    const kieLink = banner.getByRole("link", { name: /KIE/ });
-    await expect(infistarLink).toHaveAttribute("href", registration);
-    await expect(kieLink).toHaveAttribute("href", kieRegistration);
-    await expect(infistarLink.locator('img[src*="infistar-logo"]')).toBeVisible();
-    await expect(kieLink.locator('img[src*="kie-logo"]')).toBeVisible();
-    const first = (await infistarLink.boundingBox())!;
-    const second = (await kieLink.boundingBox())!;
-    if (width === 1440) expect(first.x + first.width).toBeLessThanOrEqual(second.x);
-    else expect(first.y + first.height).toBeLessThanOrEqual(second.y);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: `tmp/infistar/announcement-${width}.png` });
-    await banner.getByRole("button", { name: "关闭合作伙伴公告" }).click();
-    await expect(banner).toHaveCount(0);
-    await page.reload();
-    await expect(banner).toBeVisible();
-    await expect(kieLink).toBeVisible();
-    await banner.getByRole("button", { name: "关闭合作伙伴公告" }).click();
-    await page.goto("/login");
-    await page.goto("/");
-    await expect(banner).toBeVisible();
-  });
-}
-
-for (const width of [1440, 390]) {
-  test(`English partner announcement at ${width}px`, async ({ page, context, baseURL }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await context.addCookies([{ name: "NEXT_LOCALE", value: "en", domain: new URL(baseURL!).hostname, path: "/" }]);
-    await page.goto("/");
-    const banner = page.getByRole("complementary");
-    await expect(banner.getByText(/200\+ genuine models/)).toBeVisible();
-    await expect(banner.getByRole("link", { name: /Infistar/ })).toHaveAttribute("href", registration);
-    expect(await banner.innerText()).not.toMatch(/\p{Script=Han}/u);
-    if (width === 1440) {
-      const marks = await banner.locator('img').evaluateAll(images => images.map(img => {
-        const bounds = img.getBoundingClientRect();
-        return bounds.y + bounds.height / 2;
-      }));
-      expect(marks).toHaveLength(4);
-      expect(Math.max(...marks) - Math.min(...marks)).toBeLessThanOrEqual(2);
-      for (const link of await banner.getByRole("link").all()) {
-        expect((await link.boundingBox())!.width).toBeLessThan(800);
-      }
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: `tmp/infistar/english-announcement-${width}.png` });
-  });
-}
-
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
   test(`provider settings ${locale} at ${width}px`, async ({ page, context }) => {
     const zh = locale === "zh";

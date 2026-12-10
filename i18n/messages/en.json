@@ -240,7 +240,16 @@
     "announcementKieOffer": "80 free trial credits for new users",
     "announcementHiapiOffer": "Multimodal analysis & video creation · Bring your own key",
     "announcementRegister": "Register",
-    "announcementClose": "Dismiss partner announcement"
+    "announcementClose": "Dismiss partner dialog",
+    "partnerDialogTitle": "Three partners. More ways to create.",
+    "partnerDialogDescription": "Meet our partner providers. Bring your own API key and choose the service that suits you in Settings.",
+    "partnerInfistarCategory": "Models & coding",
+    "partnerKieCategory": "Video generation & editing",
+    "partnerHiapiCategory": "Analysis & video creation",
+    "partnerNew": "New partner",
+    "partnerVisitProvider": "Register with {provider}",
+    "partnerDismissHint": "Dismiss for today. We’ll show this again on your next visit tomorrow.",
+    "partnerContinue": "Continue browsing"
   },
   "language": {
     "switch": "Switch language",
