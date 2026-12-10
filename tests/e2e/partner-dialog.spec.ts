@@ -4,7 +4,7 @@ import { PARTNER_DIALOG_DISMISS_KEY } from "../../lib/partner-dialog";
 test.use({ timezoneId: "Asia/Shanghai" });
 const today = "2026-12-10T15:55:00Z"; // 23:55 in the visitor's timezone.
 const tomorrow = "2026-12-10T16:05:00Z";
-const title = (locale = "zh") => locale === "zh" ? "三家伙伴，更多创作选择" : "Three partners. More ways to create.";
+const title = (locale = "zh") => locale === "zh" ? "合作伙伴" : "Our partners";
 const closeName = (locale = "zh") => locale === "zh" ? "关闭合作伙伴弹窗" : "Dismiss partner dialog";
 const dialog = (page: Page, locale = "zh") => page.getByRole("dialog", { name: title(locale) });
 async function prepare(page: Page, context: BrowserContext, locale = "zh", width = 1440) {
@@ -21,25 +21,32 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     await expect(modal).toHaveAttribute("aria-modal", "true");
     const links = [["Infistar", "https://www.infistar.cc/register?aff=PROMPTLENS&ref_source=link"], ["KIE", "https://kie.ai?ref=082d122f93c37c64ad05646afa7280bf"], ["HiAPI", "https://hiapi.ai/invite/0hcypnmy"]];
     await expect(modal.getByText(locale === "zh" ? "新伙伴" : "New partner", { exact: true })).toHaveCount(0);
+    const bounds = (await modal.boundingBox())!;
+    expect(bounds.width).toBeLessThanOrEqual(560);
+    expect(bounds.height).toBeLessThanOrEqual(Math.min(680, page.viewportSize()!.height * 0.85) + 1);
     const positions: Array<{top: number; height: number}> = [];
     for (const [name, href] of links) {
       const card = modal.getByRole("article", { name, exact: true });
       await card.scrollIntoViewIfNeeded();
       if (name === "Infistar") {
-        await expect(card.getByText(locale === "zh" ? "注册领取 ¥5 API 体验额度" : "Claude/GPT/Grok/DeepSeek · Up to 99% off official prices, one key for 200+ genuine models · Sign up for ¥5 free", { exact: true })).toBeVisible();
-      } else {
-        await expect(card.getByRole("list").getByRole("listitem")).toHaveCount(3);
-        await expect(card.getByText(name === "KIE" ? "80" : "200", { exact: true })).toBeVisible();
+        await expect(card.getByText(/Claude Code|coding tools/)).toBeVisible();
+        await expect(card.getByText(locale === "zh" ? /0.1 折/ : /99% off/).first()).toBeVisible();
+        await expect(card.getByText(/¥5/)).toBeVisible();
       }
-      if (name === "KIE") await expect(card.getByText(locale === "zh" ? /积分不过期/ : /credits that never expire/)).toBeVisible();
-      if (name === "HiAPI") await expect(card.getByText(/MCP/)).toBeVisible();
-      if (name === "KIE") await expect(card.getByText(locale === "zh" ? /登录并创建 API Key/ : /signing in and creating an API key/)).toBeVisible();
-      if (name === "HiAPI") await expect(card.getByText(locale === "zh" ? /无需兑换码/ : /no redemption code/)).toBeVisible();
+      if (name === "KIE") {
+        await expect(card.getByText(/Veo/)).toBeVisible();
+        await expect(card.getByText(/Claude Code|Codex/)).toHaveCount(0);
+        await expect(card.getByText(locale === "zh" ? /登录并创建 API Key/ : /signing in and creating an API key/)).toBeVisible();
+      }
+      if (name === "HiAPI") {
+        await expect(card.getByText(/MCP/)).toBeVisible();
+        await expect(card.getByText(locale === "zh" ? /无需兑换码/ : /no redemption code/)).toBeVisible();
+      }
       const link = card.getByRole("link"); await expect(link).toHaveAttribute("href", href); await expect(link).toHaveAttribute("target", "_blank"); await expect(link).toHaveAttribute("rel", /sponsored/);
       await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
       positions.push(await card.evaluate(element => ({ top: (element as HTMLElement).offsetTop, height: element.clientHeight })));
       await expect(modal.getByRole("button", { name: closeName(locale) })).toBeInViewport();
-      await expect(modal.getByRole("button", { name: locale === "zh" ? "继续浏览首页" : "Continue browsing" })).toBeInViewport();
+      await expect(modal.getByRole("button", { name: locale === "zh" ? "关闭" : "Close", exact: true })).toBeInViewport();
     }
     // Every viewport keeps the requested vertical order, including the third provider.
     expect(await modal.getByRole("article").evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")))).toEqual(["Infistar", "KIE", "HiAPI"]);
@@ -88,7 +95,7 @@ test("Escape closes and remembers the choice, with modal focus and scroll restor
 });
 
 test("continue browsing dismisses with the same daily policy", async ({ page, context }) => {
-  await prepare(page, context); await page.goto("/"); await dialog(page).getByRole("button", { name: "继续浏览首页" }).click(); await expect(dialog(page)).toBeHidden();
+  await prepare(page, context); await page.goto("/"); await dialog(page).getByRole("button", { name: "关闭", exact: true }).click(); await expect(dialog(page)).toBeHidden();
   await page.reload(); await expect(dialog(page)).toBeHidden();
 });
 
