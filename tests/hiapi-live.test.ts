@@ -103,7 +103,6 @@ describe.skipIf(!live)("HiAPI live", () => {
     const referenceVideo = process.env.HIAPI_LIVE_REFERENCE_VIDEO_URL || seedanceText.output;
     if (want("reference video") && !referenceVideo) rows.push({ case: "reference video inputs", model: "-", state: "error", errorCode: "missing_reference_video" });
     if (referenceVideo) await Promise.all([
-      video("seedance-2.5 reference video", { model: "hiapi-seedance-2-5", prompt: "Follow the camera movement of @video1 with the cat from @image1", duration: 4, resolution: "720p" }, [firstFrame], referenceVideo),
       video("wan-3.0 reference video", { model: "hiapi-wan-3", prompt: "Follow the camera movement of Video1", duration: 2, resolution: "480p" }, [], referenceVideo),
     ]);
     if (process.env.HIAPI_LIVE_REPORT) writeFileSync(process.env.HIAPI_LIVE_REPORT, JSON.stringify(rows, null, 2));

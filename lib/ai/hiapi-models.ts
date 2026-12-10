@@ -13,7 +13,8 @@ const base = { provider: "hiapi", enabled: true } as const;
  */
 export const hiapiModels: ModelRegistryEntry[] = [
   { ...base, id: "hiapi-seedance-2-5", displayName: "Seedance 2.5", family: "Seedance", category: "video_generation", providerModelId: "seedance-2.5/text-to-video",
-    capabilities: ["text", "image", "reference_image", "reference_video", "native_audio"], maxDuration: 15, durationOptions: range(4, 15),
+    // seedance-2.5/reference-to-video is not registered until it has passed a live run.
+    capabilities: ["text", "image", "reference_image", "native_audio"], maxDuration: 15, durationOptions: range(4, 15),
     aspectRatios: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], resolutionOptions: ["720p", "1080p"], speedLevel: 3, qualityLevel: 5, costLevel: 4 },
   { ...base, id: "hiapi-kling-4-flash", displayName: "Kling 4.0 Flash", family: "Kling", category: "video_generation", providerModelId: "kling-4.0-flash/text-to-video",
     capabilities: ["text", "image", "reference_image", "native_audio"], maxDuration: 20, durationOptions: range(3, 20),
