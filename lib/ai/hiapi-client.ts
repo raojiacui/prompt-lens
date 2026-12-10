@@ -64,7 +64,7 @@ export function classifyHiapiError(status: number, code: unknown): HiapiErrorKin
 /** Route helper: user-safe body plus a stable HIAPI_* code for frontend handling. */
 export function hiapiErrorResponse(error: unknown) {
   if (!(error instanceof HiapiRequestError)) return null;
-  return { status: httpStatusForKind[error.kind], body: { error: error.message, code: `HIAPI_${error.kind.toUpperCase()}` } };
+  return { status: httpStatusForKind[error.kind], body: { error: error.message, code: `HIAPI_${error.kind.toUpperCase()}`, outcome: error.outcome } };
 }
 
 export async function hiapiJson(path: string, apiKey: string, body?: unknown, timeoutMs = 30_000) {
