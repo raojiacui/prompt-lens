@@ -4,10 +4,12 @@
  * the Google operation is still pending. This API detects adult content only.
  * https://cloud.google.com/video-intelligence/docs/feature-explicit-content
  */
-import { createSign, randomUUID } from "node:crypto";
+import { createHash, createSign, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { isModerationProject } from "./moderation-project";
+
+import { checkedResponse, googleFailure, ModerationError, moderationContext, moderationStage, type ModerationContext, type ModerationFailure } from "./video-moderation-diagnostics";
 
 const API = "https://videointelligence.googleapis.com/v1";
 const TOKEN = "https://oauth2.googleapis.com/token";
@@ -23,6 +25,9 @@ export type OutputVerdict = {
   provider: "google_video_intelligence";
   operationName?: string;
   stagedObject?: string;
+  videoBytes?: number;
+  submissionMode?: "inline" | "gcs";
+  failure?: ModerationFailure;
   code?: "not_configured" | "invalid_url" | "video_too_large" | "transport" | "provider_error" | "invalid_response";
 };
 
@@ -41,7 +46,22 @@ function credentials(): ServiceAccount | null {
   } catch { return null; }
 }
 
+// Per-fetcher cache prevents test/custom transports from sharing credentials; production
+// fetch has a single bounded slot. Fingerprinting invalidates cache on key rotation.
+const tokenCaches = new WeakMap<typeof fetch, { key: string; expiresAt: number; pending: Promise<string> }>();
 async function accessToken(account: ServiceAccount, fetcher: typeof fetch): Promise<string> {
+  const key = createHash("sha256").update(account.client_email).update(account.private_key).digest("hex");
+  const cached = tokenCaches.get(fetcher);
+  if (cached?.key === key && cached.expiresAt > Date.now()) return cached.pending;
+  const entry = { key, expiresAt: Date.now() + 30_000, pending: Promise.resolve("") };
+  entry.pending = requestToken(account, fetcher).then(({ token, expiresIn }) => {
+    entry.expiresAt = Date.now() + Math.max(0, Math.min(expiresIn, 3500) - 60) * 1000;
+    return token;
+  }).catch(error => { if (tokenCaches.get(fetcher) === entry) tokenCaches.delete(fetcher); throw error; });
+  tokenCaches.set(fetcher, entry);
+  return entry.pending;
+}
+async function requestToken(account: ServiceAccount, fetcher: typeof fetch): Promise<{ token: string; expiresIn: number }> {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const unsigned = b64({ alg: "RS256", typ: "JWT" }) + "." +
@@ -56,10 +76,10 @@ async function accessToken(account: ServiceAccount, fetcher: typeof fetch): Prom
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   });
-  if (!response.ok) throw Error("token");
-  const data = await response.json() as { access_token?: unknown };
+  await checkedResponse(response, "token");
+  const data = await response.json() as { access_token?: unknown; expires_in?: unknown };
   if (typeof data.access_token !== "string" || !data.access_token) throw Error("token");
-  return data.access_token;
+  return { token: data.access_token, expiresIn: typeof data.expires_in === "number" ? data.expires_in : 0 };
 }
 
 const publicIp = (value: string) => {
@@ -95,7 +115,8 @@ async function downloadVideo(url: URL, fetcher: typeof fetch): Promise<Buffer> {
   const response = await fetcher(url.toString(), {
     method: "GET", redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(45_000),
   });
-  if (!response.ok || !response.body || response.status >= 300) throw Error("download");
+  await checkedResponse(response, "download");
+  if (!response.body || response.status >= 300) throw new ModerationError({ stage: "download", reason: "INVALID_DOWNLOAD", httpStatus: response.status, retryable: false });
   const advertised = Number(response.headers.get("content-length"));
   if (advertised > MAX_DOWNLOAD) throw Error("too_large");
   const chunks: Uint8Array[] = [];
@@ -121,7 +142,7 @@ function bucketName(): string | null {
 }
 async function uploadVideo(buffer: Buffer, token: string, fetcher: typeof fetch): Promise<{ uri: string; stagedObject: string }> {
   const bucket = bucketName();
-  if (!bucket) throw Error("too_large");
+  if (!bucket) throw new ModerationError({ stage: "gcs_upload", reason: "GCS_BUCKET_NOT_CONFIGURED", retryable: false });
   const object = "prompt-lens-test-output-review/" + randomUUID() + ".mp4";
   const url = `${STORAGE}/upload/storage/v1/b/${encodeURIComponent(bucket)}/o?uploadType=media&name=${encodeURIComponent(object)}`;
   const response = await fetcher(url, {
@@ -129,7 +150,7 @@ async function uploadVideo(buffer: Buffer, token: string, fetcher: typeof fetch)
       Authorization: `Bearer ${token}`, "Content-Type": "video/mp4",
     }, body: new Uint8Array(buffer), cache: "no-store", signal: AbortSignal.timeout(45_000),
   });
-  if (!response.ok) throw Error("upload");
+  await checkedResponse(response, "gcs_upload");
   return { uri: `gs://${bucket}/${object}`, stagedObject: `${bucket}/${object}` };
 }
 
@@ -146,14 +167,15 @@ export function parseVideoOutputVerdict(value: unknown): OutputVerdict {
     response?: { annotationResults?: { explicitAnnotation?: { frames?: { pornographyLikelihood?: unknown }[] }; error?: unknown }[] };
   };
   const operationName = safeOperationName(response.name);
-  if (response.error) return verdict("unavailable", { operationName, code: "provider_error" });
+  if (response.error) return verdict("unavailable", { operationName, code: "provider_error", failure: googleFailure("poll", response.error) });
   // Google omits the default false `done` field on pending REST operations.
   if (response.done === false || response.done === undefined) return operationName && response.response === undefined
     ? verdict("checking", { operationName })
     : verdict("unavailable", { code: "invalid_response" });
   if (response.done !== true) return verdict("unavailable", { code: "invalid_response" });
   const results = response.response?.annotationResults;
-  if (!Array.isArray(results) || results.length !== 1 || results[0]?.error) {
+  if (Array.isArray(results) && results[0]?.error) return verdict("unavailable", { operationName, code: "provider_error", failure: googleFailure("poll", results[0].error) });
+  if (!Array.isArray(results) || results.length !== 1) {
     return verdict("unavailable", { operationName, code: "invalid_response" });
   }
   const frames = results[0]?.explicitAnnotation?.frames;
@@ -166,76 +188,94 @@ export function parseVideoOutputVerdict(value: unknown): OutputVerdict {
   return verdict("approved", { operationName });
 }
 
-export async function moderateVideoOutput(videoUrl: string, fetcher: typeof fetch = fetch): Promise<OutputVerdict> {
-  if (!requiresVideoOutputModeration()) return verdict("unavailable", { code: "not_configured" });
-  const account = credentials();
-  if (!account) return verdict("unavailable", { code: "not_configured" });
-  const url = await safeVideoUrl(videoUrl);
-  if (!url) return verdict("unavailable", { code: "invalid_url" });
-
-  let stagedObject: string | undefined;
+export async function moderateVideoOutput(videoUrl: string, fetcher: typeof fetch = fetch, input: ModerationContext & { stagedObject?: string } = {}): Promise<OutputVerdict> {
+  const context = moderationContext(input);
+  if (!requiresVideoOutputModeration() || !credentials()) return verdict("unavailable", { code: "not_configured", failure: { stage: "token", reason: "CREDENTIALS_NOT_CONFIGURED", retryable: false } });
+  const account = credentials()!;
+  let stagedObject = validStagedObject(input.stagedObject) ? input.stagedObject : undefined;
   try {
-    const token = await accessToken(account, fetcher);
-    const content = await downloadVideo(url, fetcher);
-    const upload = content.byteLength > INLINE_LIMIT ? await uploadVideo(content, token, fetcher) : undefined;
-    stagedObject = upload?.stagedObject;
-    const body = upload
-      ? { inputUri: upload.uri, features: ["EXPLICIT_CONTENT_DETECTION"] }
-      : { inputContent: content.toString("base64"), features: ["EXPLICIT_CONTENT_DETECTION"] };
-    const response = await fetcher(`${API}/videos:annotate`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(25_000),
-    });
-    if (!response.ok) throw Error("provider");
-    const raw: unknown = await response.json().catch(() => null);
-    const result = parseVideoOutputVerdict(raw);
-    if (result.state === "unavailable") {
-      if (stagedObject) await removeStagedModerationVideo(stagedObject, fetcher);
-      return result;
+    const token = await moderationStage("token", context, () => accessToken(account, fetcher));
+    let body: object;
+    if (stagedObject) {
+      context.submissionMode = "gcs";
+      body = { inputUri: `gs://${stagedObject}`, features: ["EXPLICIT_CONTENT_DETECTION"] };
+    } else {
+      const content = await moderationStage("download", context, async () => {
+        const url = await safeVideoUrl(videoUrl);
+        if (!url) throw new ModerationError({ stage: "download", reason: "INVALID_VIDEO_URL", retryable: false });
+        const buffer = await downloadVideo(url, fetcher);
+        context.videoBytes = buffer.byteLength;
+        context.submissionMode = buffer.byteLength > INLINE_LIMIT ? "gcs" : "inline";
+        return buffer;
+      });
+      const upload = content.byteLength > INLINE_LIMIT
+        ? await moderationStage("gcs_upload", context, () => uploadVideo(content, token, fetcher)) : undefined;
+      stagedObject = upload?.stagedObject;
+      body = upload ? { inputUri: upload.uri, features: ["EXPLICIT_CONTENT_DETECTION"] }
+        : { inputContent: content.toString("base64"), features: ["EXPLICIT_CONTENT_DETECTION"] };
     }
-    return { ...result, stagedObject };
+    const result = await moderationStage("submit", context, async () => {
+      const response = await fetcher(`${API}/videos:annotate`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body), cache: "no-store", signal: AbortSignal.timeout(25_000),
+      });
+      await checkedResponse(response, "submit");
+      const result = parseVideoOutputVerdict(await response.json());
+      if (result.state === "unavailable") throw new ModerationError(result.failure
+        ? { ...result.failure, stage: "submit", retryable: false }
+        : { stage: "submit", reason: "SUBMISSION_OUTCOME_UNKNOWN", retryable: false });
+      return result;
+    });
+    return { ...result, stagedObject, videoBytes: context.videoBytes, submissionMode: context.submissionMode };
   } catch (error) {
-    const code = error instanceof Error && error.message === "too_large"
-      ? "video_too_large" : error instanceof Error && error.message === "provider" ? "provider_error" : "transport";
-    console.warn("[output-moderation] Google submission unavailable", { code });
-    if (stagedObject) await removeStagedModerationVideo(stagedObject, fetcher);
-    return verdict("unavailable", { code });
+    const failure = error instanceof ModerationError ? error.diagnostic : { stage: "submit" as const, reason: "SUBMISSION_OUTCOME_UNKNOWN", retryable: false };
+    return verdict("unavailable", { code: "provider_error", failure, stagedObject, videoBytes: context.videoBytes, submissionMode: context.submissionMode });
   }
 }
 
-export async function pollVideoOutputModeration(operationName: string, fetcher: typeof fetch = fetch): Promise<OutputVerdict> {
+export async function pollVideoOutputModeration(operationName: string, fetcher: typeof fetch = fetch, input: ModerationContext = {}): Promise<OutputVerdict> {
+  const context = moderationContext(input);
   const account = credentials();
   const name = safeOperationName(operationName);
-  if (!requiresVideoOutputModeration() || !account) return verdict("unavailable", { code: "not_configured", operationName: name });
-  if (!name) return verdict("unavailable", { code: "invalid_response" });
+  if (!requiresVideoOutputModeration() || !account || !name) return verdict("unavailable", { code: "not_configured", operationName: name, failure: { stage: "poll", reason: "INVALID_POLL_CONFIGURATION", retryable: false } });
   try {
-    const token = await accessToken(account, fetcher);
-    const response = await fetcher(`${API}/${name}`, {
-      headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(20_000),
+    const token = await moderationStage("token", context, () => accessToken(account, fetcher));
+    return await moderationStage("poll", context, async () => {
+      const response = await fetcher(`${API}/${name}`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(20_000),
+      });
+      await checkedResponse(response, "poll");
+      const result = parseVideoOutputVerdict(await response.json());
+      if (result.state === "unavailable") throw new ModerationError(result.failure ?? { stage: "poll", reason: "INVALID_OPERATION_RESPONSE", retryable: false });
+      return result;
     });
-    if (!response.ok) throw Error("provider");
-    const raw: unknown = await response.json().catch(() => null);
-    return parseVideoOutputVerdict(raw);
-  } catch {
-    console.warn("[output-moderation] Google operation unavailable");
-    return verdict("unavailable", { code: "transport", operationName: name });
+  } catch (error) {
+    const failure = error instanceof ModerationError ? error.diagnostic : { stage: "poll" as const, reason: "INVALID_OPERATION_RESPONSE", retryable: false };
+    return verdict("unavailable", { code: "provider_error", operationName: name, failure });
   }
 }
 
-export async function removeStagedModerationVideo(stagedObject: string | undefined, fetcher: typeof fetch = fetch): Promise<void> {
+function validStagedObject(value: string | undefined): value is string {
+  const bucket = bucketName();
+  return !!(value && bucket && value.startsWith(bucket + "/prompt-lens-test-output-review/") && /^[a-z0-9._/-]+$/i.test(value));
+}
+
+export async function removeStagedModerationVideo(stagedObject: string | undefined, fetcher: typeof fetch = fetch, input: ModerationContext = {}): Promise<void> {
   if (!stagedObject || !requiresVideoOutputModeration()) return;
   const bucket = bucketName();
-  const prefix = bucket ? bucket + "/prompt-lens-test-output-review/" : "";
-  if (!bucket || !stagedObject.startsWith(prefix) || !/^[a-z0-9._/-]+$/i.test(stagedObject)) return;
+  if (!bucket || !validStagedObject(stagedObject)) return;
   const account = credentials();
   if (!account) return;
   try {
-    const token = await accessToken(account, fetcher);
+    const context = moderationContext(input);
+    const token = await moderationStage("token", context, () => accessToken(account, fetcher));
     const object = stagedObject.slice(bucket.length + 1);
-    await fetcher(`${STORAGE}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(object)}`, {
+    await moderationStage("gcs_cleanup", context, async () => {
+    const response = await fetcher(`${STORAGE}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(object)}`, {
       method: "DELETE", headers: { Authorization: `Bearer ${token}` },
       cache: "no-store", signal: AbortSignal.timeout(10_000),
     });
-  } catch { console.warn("[output-moderation] temp object cleanup deferred"); }
+    if (response.status !== 404) await checkedResponse(response, "gcs_cleanup");
+    });
+  } catch { /* Failure is logged by stage; bucket lifecycle is the cleanup backstop. */ }
 }
