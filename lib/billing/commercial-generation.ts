@@ -164,7 +164,10 @@ export async function reconcileCommercialGeneration(taskId: string) {
     if (reviewed) console.error("commercial.generation.orphaned_submission", { taskId, updatedAt: orphan.updatedAt.toISOString() });
     return;
   }
-  const [task] = await db.update(commercialTasks).set({ result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 15000 })}::jsonb` }).where(and(eq(commercialTasks.id, taskId), eq(commercialTasks.kind, "generation"), inArray(commercialTasks.state, ["running", "review"]), isNotNull(commercialTasks.providerTaskId), sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0) < ${Date.now()}`)).returning();
+  // Hold a lease across provider + moderation I/O, including competing status requests.
+  const [task] = await db.update(commercialTasks).set({ result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 5 * 60_000 })}::jsonb` }).where(and(eq(commercialTasks.id, taskId), eq(commercialTasks.kind, "generation"), inArray(commercialTasks.state, ["running", "review"]),
+    sql`COALESCE(${commercialTasks.result}->>'code', '') <> 'OUTPUT_REVIEW_REQUIRED'`,
+    isNotNull(commercialTasks.providerTaskId), sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0) < ${Date.now()}`)).returning();
   if (!task?.providerTaskId) return;
   const input = task.input as GenerationSnapshot;
   const key = getPlatformKieApiKey();
@@ -191,11 +194,18 @@ export async function reconcileCommercialGeneration(taskId: string) {
           result: sql`${commercialTasks.result} || ${JSON.stringify({ code: "OUTPUT_REVIEW_REQUIRED", failureCode: "OUTPUT_REVIEW_REQUIRED" })}::jsonb`,
           updatedAt: new Date(),
         }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
+      } else {
+        await db.update(commercialTasks).set({
+          result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: delivery.retryAfter ?? Date.now() + 60_000 })}::jsonb`,
+        }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
       }
       return;
     }
     await settleGeneration(task, "completed", status.videoUrl);
   } else if (status.state === "fail") await settleGeneration(task, "failed", undefined, "PROVIDER_MODEL_FAILED");
+  else await db.update(commercialTasks).set({
+    result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 15_000 })}::jsonb`,
+  }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
 }
 
 async function settleGeneration(task: typeof commercialTasks.$inferSelect, state: "completed" | "failed", videoUrl?: string, failureCode?: string) {

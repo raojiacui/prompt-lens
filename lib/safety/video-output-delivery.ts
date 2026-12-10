@@ -1,12 +1,22 @@
+import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { appendModerationRecord } from "./moderation-controls";
 import { db, videoGeneration, workflowJobs, sceneVersions } from "@/lib/db";
 import { moderateVideoOutput, pollVideoOutputModeration, removeStagedModerationVideo, requiresVideoOutputModeration, type OutputVerdict } from "./video-output-moderation";
 
+import { moderationRetry, type ModerationFailure } from "./video-moderation-diagnostics";
+
 type VideoRecord = typeof videoGeneration.$inferSelect;
-export type VideoDeliveryStatus = { status: "success" | "generating" | "fail" | "review"; videoUrl?: string; error?: string; stage?: "reviewing_output" };
+export type VideoDeliveryStatus = { status: "success" | "generating" | "fail" | "review"; videoUrl?: string; error?: string; stage?: "reviewing_output"; retryAfter?: number };
 type ProviderStatus = { state: string; videoUrl?: string; error?: string; raw?: unknown };
-type Review = { state: "checking" | "approved" | "review" | "blocked" | "unavailable"; startedAt?: number; checkedAt?: number; retryAfter?: number; requestId?: string; provider?: "google_video_intelligence"; operationName?: string; stagedObject?: string; code?: string };
+type Review = {
+  state: "checking" | "approved" | "review" | "blocked" | "unavailable";
+  startedAt?: number; checkedAt?: number; retryAfter?: number; requestId?: string;
+  provider?: "google_video_intelligence"; operationName?: string; stagedObject?: string; code?: string;
+  retryCount?: number; lastFailure?: ModerationFailure; videoBytes?: number; submissionMode?: "inline" | "gcs";
+};
+const LEASE_MS = 5 * 60_000;
+
 
 function meta(record: VideoRecord): Record<string, unknown> {
   return record.rawResponse && typeof record.rawResponse === "object" && !Array.isArray(record.rawResponse)
@@ -40,119 +50,89 @@ export function publicVideoRecord(record: VideoRecord): VideoRecord {
   };
 }
 
-/** Single CAS gate for BYOK status routes. Provider completion is NOT content approval. */
+/** A durable snapshot CAS serializes cron and client status requests, including polling. */
 export async function reconcileVideoDelivery(record: VideoRecord, status: ProviderStatus): Promise<VideoDeliveryStatus> {
   if (!requiresVideoOutputModeration()) throw Error("Video output moderation is not enabled for this deployment");
   const review = readReview(record);
   if (review?.state === "approved" && record.videoUrl) return { status: "success", videoUrl: record.videoUrl };
   if (review?.state === "review" || review?.state === "blocked") return held(review.state);
   const now = Date.now();
-  // An asynchronous Google operation must be polled, not resubmitted.
-  if (review?.state === "checking" && review.operationName) {
-    if (status.state !== "success" || !status.videoUrl) return inProgress();
-    if ((review.startedAt || 0) < now - 30 * 60_000) {
-      const overdue: Review = { ...review, state: "review", checkedAt: now, code: "operation_timeout" };
-      await db.update(videoGeneration).set({
-        status: "review", videoUrl: null, error: "输出审核时间过长，需要人工复核。",
-        rawResponse: safeRaw(record, overdue), updatedAt: new Date(),
-      }).where(and(eq(videoGeneration.id, record.id),
-        sql`${videoGeneration.rawResponse}->'outputReview'->>'operationName' = ${review.operationName}`,
-        sql`${videoGeneration.rawResponse}->'outputReview'->>'state' = 'checking'`));
-      return held("review");
-    }
-    if ((review.retryAfter || 0) > now) return inProgress();
-    const polled = await pollVideoOutputModeration(review.operationName);
-    const pending = polled.state === "checking" || polled.state === "unavailable";
-    const next: Review = {
-      ...review,
-      state: pending ? "checking" : polled.state,
-      checkedAt: now, ...(pending ? { retryAfter: now + 15_000 } : {}),
-      ...(polled.code ? { code: polled.code } : {}),
-    };
-    if (!pending) await appendModerationRecord({
-      eventKey: `output:${record.id}:${review.operationName}:${polled.state}`,
-      userId: record.userId, taskId: record.taskId,
-      stage: "output", provider: "google_video_intelligence",
-      verdict: polled.state, reasonCode: polled.code ?? "google_operation",
-      providerRequestId: review.operationName.split("/").pop(),
-    });
-    const changed = await db.update(videoGeneration).set({
-      status: pending ? "processing" : polled.state === "approved" ? "completed" : "review",
-      videoUrl: polled.state === "approved" ? status.videoUrl || null : null,
-      error: polled.state === "blocked" ? held("blocked").error :
-        polled.state === "review" ? held("review").error : null,
-      rawResponse: safeRaw(record, next), updatedAt: new Date(),
-    }).where(and(eq(videoGeneration.id, record.id),
-      sql`${videoGeneration.rawResponse}->'outputReview'->>'operationName' = ${review.operationName}`,
-      sql`${videoGeneration.rawResponse}->'outputReview'->>'state' = 'checking'`)).returning({ id: videoGeneration.id });
-    if (!changed.length) return inProgress();
-    if (!pending && review.stagedObject) await removeStagedModerationVideo(review.stagedObject);
-    if (polled.state === "approved" && status.videoUrl) {
-      if (record.projectId) await db.update(workflowJobs).set({
-        status: "completed", resultUrl: status.videoUrl,
-        output: { providerTaskId: record.taskId, videoUrl: status.videoUrl, outputReview: next },
-        completedAt: new Date(), updatedAt: new Date(),
-      }).where(and(eq(workflowJobs.externalTaskId, record.taskId), eq(workflowJobs.projectId, record.projectId)));
-      if (record.sceneId && record.projectVersionId) await db.update(sceneVersions).set({
-        generatedVideoUrl: status.videoUrl, updatedAt: new Date(),
-      }).where(and(eq(sceneVersions.originalSceneId, record.sceneId), eq(sceneVersions.projectVersionId, record.projectVersionId)));
-      return { status: "success", videoUrl: status.videoUrl };
-    }
-    if (polled.state === "blocked" || polled.state === "review") return held(polled.state);
-    return inProgress();
-  }
-  if (review?.state === "checking" && (review.startedAt || 0) > now - 90_000) return inProgress();
-  if (review?.state === "unavailable" && (review.retryAfter || 0) > now) return inProgress("输出审核服务暂时不可用，视频已暂缓展示，稍后重试。");
-  if (status.state === "fail") {
+  if ((review?.retryAfter || 0) > now) return { ...inProgress(), retryAfter: review!.retryAfter };
+  if (review?.state === "checking" && !review.operationName && (review.startedAt || 0) + LEASE_MS > now)
+    return { ...inProgress(), retryAfter: (review.startedAt || now) + LEASE_MS };
+  if (status.state === "fail" && !review) {
     await db.update(videoGeneration).set({ status: "failed", videoUrl: null, error: status.error || "视频生成失败。",
-      rawResponse: safeRaw(record), updatedAt: new Date() }).where(eq(videoGeneration.id, record.id));
+      rawResponse: safeRaw(record), updatedAt: new Date() }).where(and(eq(videoGeneration.id, record.id),
+        sql`${videoGeneration.rawResponse}->'outputReview' IS NULL`));
     return { status: "fail", error: status.error };
   }
   if (status.state !== "success" || !status.videoUrl) return { status: "generating" };
 
-  const startedAt = Date.now();
-  const checking: Review = { state: "checking", startedAt, provider: "google_video_intelligence" };
+  const requestId = randomUUID();
+  const retryCount = (review?.retryCount ?? 0) + (review?.lastFailure ? 1 : 0);
+  const checking: Review = { ...review, state: "checking", startedAt: review?.operationName ? review.startedAt : now,
+    requestId, retryCount, retryAfter: now + LEASE_MS, provider: "google_video_intelligence" };
   const claimed = await db.update(videoGeneration).set({ status: "processing", videoUrl: null, error: null,
     rawResponse: safeRaw(record, checking), updatedAt: new Date() }).where(and(
       eq(videoGeneration.id, record.id),
-      sql`COALESCE(${videoGeneration.rawResponse}->'outputReview'->>'state', '') NOT IN ('approved','blocked','review')`,
-      sql`(COALESCE(${videoGeneration.rawResponse}->'outputReview'->>'state', '') <> 'checking'
-      OR COALESCE((${videoGeneration.rawResponse}->'outputReview'->>'startedAt')::bigint, 0) < ${startedAt - 90_000})`,
+      sql`COALESCE(${videoGeneration.rawResponse}->'outputReview', 'null'::jsonb) = ${JSON.stringify(review ?? null)}::jsonb`,
     )).returning({ id: videoGeneration.id });
   if (!claimed.length) return inProgress();
 
-  let verdict: OutputVerdict;
-  try { verdict = await moderateVideoOutput(status.videoUrl); }
-  catch { verdict = { state: "unavailable", provider: "google_video_intelligence", code: "transport" }; }
-
-  const next: Review = { state: verdict.state, startedAt, checkedAt: Date.now(), provider: "google_video_intelligence",
-    ...(verdict.operationName ? { operationName: verdict.operationName } : {}),
-    ...(verdict.stagedObject ? { stagedObject: verdict.stagedObject } : {}),
-    ...(verdict.code ? { code: verdict.code } : {}),
-    ...(verdict.state === "unavailable" ? { retryAfter: Date.now() + 30_000 } : {}) };
-  const pending = verdict.state === "checking";
-  const allowed = verdict.state === "approved";
-  const denied = verdict.state === "review" || verdict.state === "blocked";
-  await appendModerationRecord({
-    eventKey: `output:${record.id}:${verdict.operationName ?? startedAt}:${verdict.state}`,
-    userId: record.userId, taskId: record.taskId,
-    stage: "output", provider: "google_video_intelligence",
-    verdict: verdict.state, reasonCode: verdict.code ?? "google_submission",
-    providerRequestId: verdict.operationName?.split("/").pop(),
-  });
+  const context = { requestId, taskId: record.id, retryCount, videoBytes: review?.videoBytes, submissionMode: review?.submissionMode };
+  let result: OutputVerdict;
+  if (review?.state === "checking" && !review.operationName) {
+    // A dead submitter may have reached Google before it lost its lease.
+    result = { state: "review", provider: "google_video_intelligence", code: "provider_error" };
+  } else if (review?.operationName && (review.startedAt || 0) < now - 30 * 60_000) {
+    result = { state: "review", provider: "google_video_intelligence", code: "provider_error" };
+  } else if (review?.lastFailure && (!review.lastFailure.retryable || (review.retryCount ?? 0) >= 3)) {
+    result = { state: "review", provider: "google_video_intelligence", code: "provider_error" };
+  } else {
+    try {
+      result = review?.operationName
+        ? await pollVideoOutputModeration(review.operationName, fetch, context)
+        : await moderateVideoOutput(status.videoUrl, fetch, { ...context, stagedObject: review?.stagedObject });
+    } catch {
+      result = { state: "unavailable", provider: "google_video_intelligence", code: "transport",
+        failure: { stage: review?.operationName ? "poll" : "submit", reason: "OUTCOME_UNKNOWN", retryable: !!review?.operationName } };
+    }
+  }
+  const policy = result.state === "unavailable" ? moderationRetry(result.failure, retryCount, Date.now())
+    : { retryAllowed: false, retryAfter: undefined };
+  const state = result.state === "unavailable" && !policy.retryAllowed ? "review" : result.state;
+  const next: Review = {
+    ...checking, state, checkedAt: Date.now(),
+    operationName: result.operationName ?? review?.operationName,
+    stagedObject: result.stagedObject ?? review?.stagedObject,
+    videoBytes: result.videoBytes ?? review?.videoBytes, submissionMode: result.submissionMode ?? review?.submissionMode,
+    code: result.code, lastFailure: result.failure,
+    retryAfter: state === "checking" ? Date.now() + 60_000 : policy.retryAfter,
+  };
+  context.videoBytes = next.videoBytes;
+  context.submissionMode = next.submissionMode;
+  const pending = state === "checking" || state === "unavailable";
+  const allowed = state === "approved";
   const completed = await db.update(videoGeneration).set({
-    status: allowed ? "completed" : denied ? "review" : "processing",
+    status: allowed ? "completed" : pending ? "processing" : "review",
     videoUrl: allowed ? status.videoUrl : null,
-    error: denied ? held(verdict.state as "blocked" | "review").error : null,
+    error: pending || allowed ? null : held(state as "review" | "blocked").error,
     rawResponse: safeRaw(record, next), updatedAt: new Date(),
-  }).where(and(
-    eq(videoGeneration.id, record.id),
+  }).where(and(eq(videoGeneration.id, record.id),
+    sql`${videoGeneration.rawResponse}->'outputReview'->>'requestId' = ${requestId}`,
     sql`${videoGeneration.rawResponse}->'outputReview'->>'state' = 'checking'`,
-    sql`(${videoGeneration.rawResponse}->'outputReview'->>'startedAt')::bigint = ${startedAt}`,
   )).returning({ id: videoGeneration.id });
   if (!completed.length) return inProgress();
-  if (!pending && verdict.stagedObject) await removeStagedModerationVideo(verdict.stagedObject);
-
+  if (result.state === "unavailable" || state === "review") console.warn("[output-moderation] retry_decision", {
+    ...context, ...result.failure, state, code: result.code,
+    retryAllowed: policy.retryAllowed, nextRetryAt: next.retryAfter ? new Date(next.retryAfter).toISOString() : null,
+  });
+  if (!pending && next.stagedObject) await removeStagedModerationVideo(next.stagedObject, fetch, context);
+  if (state !== "checking") await appendModerationRecord({
+    eventKey: `output:${record.id}:${requestId}:${state}`,
+    userId: record.userId, taskId: record.taskId, stage: "output", provider: "google_video_intelligence",
+    verdict: state, reasonCode: result.code ?? "google_operation", providerRequestId: next.operationName?.split("/").pop(),
+  });
   if (allowed) {
     if (record.projectId) await db.update(workflowJobs).set({
       status: "completed", resultUrl: status.videoUrl,
@@ -164,6 +144,6 @@ export async function reconcileVideoDelivery(record: VideoRecord, status: Provid
     }).where(and(eq(sceneVersions.originalSceneId, record.sceneId), eq(sceneVersions.projectVersionId, record.projectVersionId)));
     return { status: "success", videoUrl: status.videoUrl };
   }
-  if (denied) return held(verdict.state as "blocked" | "review");
-  return inProgress(pending ? "视频已生成，Google 正在审核输出内容。" : "输出审核服务暂时不可用，视频已暂缓展示，稍后重试。");
+  if (!pending) return held(state as "review" | "blocked");
+  return { ...inProgress(), retryAfter: next.retryAfter };
 }

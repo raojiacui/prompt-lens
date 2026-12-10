@@ -68,7 +68,9 @@ async function requestToken(account: ServiceAccount, fetcher: typeof fetch): Pro
     b64({ iss: account.client_email, scope: SCOPE, aud: TOKEN, iat: now, exp: now + 3500 });
   const signer = createSign("RSA-SHA256");
   signer.update(unsigned);
-  const jwt = unsigned + "." + signer.sign(account.private_key, "base64url");
+  let jwt: string;
+  try { jwt = unsigned + "." + signer.sign(account.private_key, "base64url"); }
+  catch { throw new ModerationError({ stage: "token", reason: "INVALID_CREDENTIALS", retryable: false }); }
   const response = await fetcher(TOKEN, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -78,8 +80,9 @@ async function requestToken(account: ServiceAccount, fetcher: typeof fetch): Pro
   });
   await checkedResponse(response, "token");
   const data = await response.json() as { access_token?: unknown; expires_in?: unknown };
-  if (typeof data.access_token !== "string" || !data.access_token) throw Error("token");
-  return { token: data.access_token, expiresIn: typeof data.expires_in === "number" ? data.expires_in : 0 };
+  if (typeof data.access_token !== "string" || !data.access_token)
+    throw new ModerationError({ stage: "token", reason: "INVALID_TOKEN_RESPONSE", retryable: false });
+  return { token: data.access_token, expiresIn: typeof data.expires_in === "number" && Number.isFinite(data.expires_in) ? data.expires_in : 0 };
 }
 
 const publicIp = (value: string) => {
@@ -131,7 +134,8 @@ async function downloadVideo(url: URL, fetcher: typeof fetch): Promise<Buffer> {
       if (total > MAX_DOWNLOAD) throw Error("too_large");
       chunks.push(value);
     }
-  } finally { reader.releaseLock(); }
+  } catch (error) { await reader.cancel().catch(() => {}); throw error; }
+  finally { reader.releaseLock(); }
   if (!total) throw Error("download");
   return Buffer.concat(chunks, total);
 }
@@ -190,11 +194,13 @@ export function parseVideoOutputVerdict(value: unknown): OutputVerdict {
 
 export async function moderateVideoOutput(videoUrl: string, fetcher: typeof fetch = fetch, input: ModerationContext & { stagedObject?: string } = {}): Promise<OutputVerdict> {
   const context = moderationContext(input);
-  if (!requiresVideoOutputModeration() || !credentials()) return verdict("unavailable", { code: "not_configured", failure: { stage: "token", reason: "CREDENTIALS_NOT_CONFIGURED", retryable: false } });
-  const account = credentials()!;
+  const account = credentials();
   let stagedObject = validStagedObject(input.stagedObject) ? input.stagedObject : undefined;
   try {
-    const token = await moderationStage("token", context, () => accessToken(account, fetcher));
+    if (!requiresVideoOutputModeration() || !account) await moderationStage("token", context, async () => {
+      throw new ModerationError({ stage: "token", reason: "CREDENTIALS_NOT_CONFIGURED", retryable: false });
+    });
+    const token = await moderationStage("token", context, () => accessToken(account!, fetcher));
     let body: object;
     if (stagedObject) {
       context.submissionMode = "gcs";
