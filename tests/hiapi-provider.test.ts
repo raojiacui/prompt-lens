@@ -197,7 +197,7 @@ describe("task submission and result delivery", () => {
   });
   it("copies an expiring video result into our storage under a stable key", async () => {
     vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-video", status: "success", output: [{ type: "video", url: "https://temp.hiapi.test/v.mp4", expireAt: 1 }] } }))
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-video", status: "success", output: [{ type: "video", url: "https://temp.hiapi.sh/v.mp4", expireAt: 1 }] } }))
       .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "video/mp4" } })));
     const status = await getHiapiVideoStatus("tk-video", KEY);
     expect(status).toMatchObject({ state: "success", taskId: "tk-video" });
@@ -205,6 +205,31 @@ describe("task submission and result delivery", () => {
     expect(key).toMatch(/^generated\/hiapi\/[0-9a-f]{32}-0\.mp4$/);
     expect(status.videoUrl).toBe(`https://media.example.test/${key}`);
     expect(storage.cleanup).toHaveBeenCalledWith(expect.objectContaining({ storageKey: key }));
+  });
+  it("downloads results only from HiAPI's result host and never follows redirects", async () => {
+    for (const url of ["https://169.254.169.254/latest.mp4", "http://temp.hiapi.sh/v.mp4", "https://temp.hiapi.sh.evil.test/v.mp4", "https://temp.hiapi.sh:8443/v.mp4"]) {
+      const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-x", status: "success", output: [{ type: "video", url }] } }));
+      vi.stubGlobal("fetch", fetcher);
+      await expect(getHiapiVideoStatus("tk-x", KEY)).rejects.toThrow("非预期的结果地址");
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    }
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-r", status: "success", output: [{ type: "video", url: "https://temp.hiapi.sh/v.mp4" }] } }))
+      .mockRejectedValueOnce(new TypeError("fetch failed: redirect mode is set to error"));
+    vi.stubGlobal("fetch", fetcher);
+    await expect(getHiapiVideoStatus("tk-r", KEY)).rejects.toMatchObject({ kind: "upstream_error" });
+    expect(fetcher.mock.calls[1][1]).toMatchObject({ redirect: "error" });
+    expect(storage.upload).not.toHaveBeenCalled();
+  });
+  it("stops waiting on tasks that stay unfinished past the deadline", async () => {
+    const created = Math.floor(Date.now() / 1000);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-old", status: "handling", created: created - 3 * 3600 } }))
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-new", status: "some-future-state", created } })));
+    const old = await getHiapiVideoStatus("tk-old", KEY);
+    expect(old).toMatchObject({ state: "fail" });
+    expect(old.error).toContain("2 小时");
+    expect((await getHiapiVideoStatus("tk-new", KEY)).state).toBe("generating");
   });
   it("reports failed and in-progress tasks without leaking upstream messages", async () => {
     vi.stubGlobal("fetch", vi.fn()
@@ -218,7 +243,7 @@ describe("task submission and result delivery", () => {
   });
   it("rejects a result that is not the expected media type", async () => {
     vi.stubGlobal("fetch", vi.fn()
-      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-i", status: "success", output: [{ type: "image", url: "https://temp.hiapi.test/i.png" }] } }))
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "tk-i", status: "success", output: [{ type: "image", url: "https://temp.hiapi.sh/i.png" }] } }))
       .mockResolvedValueOnce(new Response("<html>", { headers: { "content-type": "text/html" } })));
     await expect(getHiapiImageStatus("tk-i", KEY)).rejects.toMatchObject({ kind: "upstream_error" });
     expect(storage.upload).not.toHaveBeenCalled();

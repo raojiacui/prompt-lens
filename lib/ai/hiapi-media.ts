@@ -7,6 +7,13 @@ import { HiapiRequestError, type HiapiTaskOutput } from "./hiapi-client";
 // HiAPI may wait in a queue before it fetches reference media, so links outlive the queue.
 const REFERENCE_URL_TTL_SECONDS = 6 * 60 * 60;
 const MAX_OUTPUT_BYTES = { image: 30 * 1024 * 1024, video: 200 * 1024 * 1024 } as const;
+// Whole download (headers and body), not just the time to first byte.
+const OUTPUT_DOWNLOAD_TIMEOUT_MS = 120_000;
+
+/** Result links are only fetched from HiAPI's own result host (verified 2026-12-07: temp.hiapi.sh). */
+export function hiapiOutputHosts() {
+  return (process.env.HIAPI_OUTPUT_HOSTS || "temp.hiapi.sh").split(",").map(host => host.trim().toLowerCase()).filter(Boolean);
+}
 
 /**
  * HiAPI reads reference media by URL. Only media the user owns in our storage is
@@ -36,8 +43,13 @@ function outputExtension(contentType: string, kind: "image" | "video") {
 export async function persistHiapiOutput(taskId: string, output: HiapiTaskOutput, index: number, kind: "image" | "video") {
   let source: URL;
   try { source = new URL(output.url); } catch { throw new HiapiRequestError("upstream_error", undefined, "unknown"); }
-  if (source.protocol !== "https:") throw new HiapiRequestError("upstream_error", undefined, "unknown");
-  const response = await fetch(source, { cache: "no-store", signal: AbortSignal.timeout(60_000) });
+  // Never follow redirects or other hosts: a result URL must not reach internal services.
+  if (source.protocol !== "https:" || source.username || source.password || source.port || !hiapiOutputHosts().includes(source.hostname.toLowerCase())) {
+    throw new HiapiRequestError("upstream_error", undefined, "unknown", undefined, "HiAPI 返回了非预期的结果地址，已拒绝下载。");
+  }
+  let response: Response;
+  try { response = await fetch(source, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(OUTPUT_DOWNLOAD_TIMEOUT_MS) }); }
+  catch (error) { throw new HiapiRequestError("upstream_error", undefined, "unknown", error, `HiAPI ${kind === "image" ? "图片" : "视频"}结果暂时无法下载，请稍后再查询任务。`); }
   const contentType = response.headers.get("content-type")?.split(";")[0].trim() || "";
   const maxBytes = MAX_OUTPUT_BYTES[kind];
   if (!response.ok || !response.body || !contentType.startsWith(`${kind}/`) || Number(response.headers.get("content-length")) > maxBytes) {
@@ -47,7 +59,10 @@ export async function persistHiapiOutput(taskId: string, output: HiapiTaskOutput
   const reader = response.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
   try {
     while (true) {
-      const chunk = await reader.read(); if (chunk.done) break;
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try { chunk = await reader.read(); }
+      catch (error) { throw new HiapiRequestError("upstream_error", undefined, "unknown", error, `HiAPI ${kind === "image" ? "图片" : "视频"}结果下载中断或超时，请稍后再查询任务。`); }
+      if (chunk.done) break;
       size += chunk.value.byteLength;
       if (size > maxBytes) throw new HiapiRequestError("upstream_error", undefined, "unknown", undefined, "HiAPI 返回的结果超过存储大小限制。");
       chunks.push(chunk.value);
