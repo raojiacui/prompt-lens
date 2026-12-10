@@ -71,8 +71,8 @@ export function ApiKeySettings() {
             {provider === "infistar" && <a href={MODEL_VERIFICATION_URL} target="_blank" rel="noopener noreferrer" className="group flex w-full min-w-0 lg:max-w-xl lg:flex-1 items-start justify-between gap-4 rounded-xl p-3 transition-colors hover:bg-[var(--color-bg-base)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><div className="flex gap-3"><Image src="/partners/mozhenzhen-logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><div><h3 className="text-sm font-medium text-[var(--color-text-primary)]">{t("verificationTitle")}</h3><p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">{t("verificationDesc")}</p></div></div><ArrowUpRight aria-hidden="true" size={18} className="shrink-0 text-[var(--color-text-muted)] group-hover:text-[var(--color-accent-orange)]" /></a>}
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
-          {provider === "hiapi" && <CardDescription className="leading-6">{t("hiapiDesc")}<span className="mt-1 block">{t("hiapiAvailability")}</span></CardDescription>}
-          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}</CardDescription>}
+          {provider === "hiapi" && <CardDescription className="leading-6">{t("hiapiDesc")}<span className="mt-1 block">{t("hiapiAvailability")}</span><span className="mt-2 block font-medium text-[var(--color-accent-orange)]">{t("hiapiGift")}</span></CardDescription>}
+          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}<span className="mt-2 block">{t("kieGift")}</span></CardDescription>}
           {provider === "infistar" && (
             <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
               <p><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-[var(--color-accent-orange)] hover:underline">{t("infistarBrand")}</a>{t("infistarDesc")}</p>

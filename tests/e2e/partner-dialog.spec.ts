@@ -20,11 +20,17 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     await page.goto("/"); const modal = dialog(page, locale); await expect(modal).toBeVisible();
     await expect(modal).toHaveAttribute("aria-modal", "true");
     const links = [["Infistar", "https://www.infistar.cc/register?aff=PROMPTLENS&ref_source=link"], ["KIE", "https://kie.ai?ref=082d122f93c37c64ad05646afa7280bf"], ["HiAPI", "https://hiapi.ai/invite/0hcypnmy"]];
+    await expect(modal.getByText(locale === "zh" ? "新伙伴" : "New partner", { exact: true })).toHaveCount(0);
     const boxes = [];
     const positions: Array<{top: number; height: number}> = [];
     for (const [name, href] of links) {
       const card = modal.getByRole("article", { name, exact: true });
       await card.scrollIntoViewIfNeeded();
+      await expect(card.getByRole("list").getByRole("listitem")).toHaveCount(3);
+      await expect(card.getByText(name === "Infistar" ? "¥5" : name === "KIE" ? "80" : "200", { exact: true })).toBeVisible();
+      if (name === "Infistar") { await expect(card.getByText(/Claude Code/)).toBeVisible(); await expect(card.getByText(locale === "zh" ? /0.1 折/ : /1%/)).toBeVisible(); }
+      if (name === "KIE") await expect(card.getByText(locale === "zh" ? /登录并创建 API Key/ : /signing in and creating an API key/)).toBeVisible();
+      if (name === "HiAPI") await expect(card.getByText(locale === "zh" ? /无需兑换码/ : /no redemption code/)).toBeVisible();
       const link = card.getByRole("link"); await expect(link).toHaveAttribute("href", href); await expect(link).toHaveAttribute("target", "_blank"); await expect(link).toHaveAttribute("rel", /sponsored/);
       await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
       boxes.push((await card.boundingBox())!);
@@ -37,7 +43,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     expect(await modal.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (locale === "en") expect(await modal.innerText()).not.toMatch(/\p{Script=Han}/u);
-    await modal.getByRole("article", { name: "Infistar", exact: true }).scrollIntoViewIfNeeded();
+    await modal.getByRole("article", { name: "Infistar", exact: true }).evaluate(element => element.scrollIntoView({ block: "start" }));
     await page.screenshot({ path: test.info().outputPath(`partners-${locale}-${width}.png`) });
     await modal.getByRole("button", { name: closeName(locale) }).click(); await expect(modal).toBeHidden();
     await expect.poll(() => page.evaluate(() => localStorage.getItem("promptlens:partner-dialog-dismissed-on:v1"))).toBe("2026-12-10");
