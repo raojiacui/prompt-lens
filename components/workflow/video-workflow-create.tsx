@@ -1,5 +1,6 @@
 "use client";
 
+import { useProviderModels } from "@/components/use-provider-models";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { ImageAnalysisQuotePanel, type ImageAnalysisSource } from "@/components/payments/image-analysis-quote-panel";
@@ -379,6 +380,13 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
   useEffect(() => {
     if (paidImage && !(analysisModelValue in IMAGE_ANALYSIS_PRICES)) setAnalysisModelValue("analysis-deepseek-v4-1-flash");
   }, [paidImage, analysisModelValue]);
+  const hiapiAnalysis = analysisPayer === "byok" && creditStatus?.byokProvider === "hiapi";
+  const analysisCatalog = useProviderModels(hiapiAnalysis ? "hiapi" : "kie", "analysis", locale);
+  const visibleAnalysisModels = hiapiAnalysis ? analysisCatalog.models || [] : paidImage ? analysisModels.filter(model => model.id in IMAGE_ANALYSIS_PRICES) : analysisModels;
+  const analysisModelsUnavailable = hiapiAnalysis && (analysisCatalog.loading || Boolean(analysisCatalog.error) || !analysisCatalog.models?.length);
+  useEffect(() => {
+    if (hiapiAnalysis && analysisCatalog.models?.length && !analysisCatalog.models.some(model => model.id === analysisModelValue)) setAnalysisModelValue(analysisCatalog.models[0].id);
+  }, [hiapiAnalysis, analysisCatalog.models, analysisModelValue]);
   const [rewritePayer, setRewritePayer] = useState<"included" | "byok">("included");
   const rewriteRequestsRef = useRef<Record<string, { fingerprint: string; id: string }>>({});
   const rewriteBusyRef = useRef(false);
@@ -973,9 +981,9 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
             <ModelSelector
               label={ui.analysisModel}
               value={usesFreeTrialModel ? FREE_TRIAL_ANALYSIS_MODEL_ID : analysisModelValue}
-              models={paidImage ? analysisModels.filter(model => model.id in IMAGE_ANALYSIS_PRICES) : analysisModels}
+              models={visibleAnalysisModels}
               onChange={setAnalysisModelValue}
-              disabled={usesFreeTrialModel || loading || analysisQuoteLocked || Boolean(commercialSource) || Boolean(analysisTaskId)}
+              disabled={analysisModelsUnavailable || usesFreeTrialModel || loading || analysisQuoteLocked || Boolean(commercialSource) || Boolean(analysisTaskId)}
             />
             <LanguageSelector
               value={analysisOutputLanguage}
@@ -983,11 +991,12 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
             />
           </div>
 
+          {hiapiAnalysis && analysisCatalog.error && <p role="alert" className="mt-3 text-sm text-destructive">{analysisCatalog.error} <button type="button" className="underline" onClick={analysisCatalog.reload}>{locale === "zh" ? "重试加载模型" : "Retry loading models"}</button></p>}
           <div data-testid="analysis-action-row" className={cn("mt-4 grid items-stretch gap-2", showAnalysisPayer ? "grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-[minmax(0,1fr)_8rem]" : "grid-cols-1")}>
           <button
             type="button"
             onClick={() => void startBreakdown()}
-            disabled={loading || Boolean(commercialSource) || Boolean(analysisTaskId) || Boolean(retryingSceneId) || retryConfirmationPending || (mediaInputMode === "upload" ? !file : !linkedPlatform)}
+            disabled={analysisModelsUnavailable || loading || Boolean(commercialSource) || Boolean(analysisTaskId) || Boolean(retryingSceneId) || retryConfirmationPending || (mediaInputMode === "upload" ? !file : !linkedPlatform)}
             className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-[#D97757] px-2 py-1 text-sm font-semibold leading-tight text-white transition-colors hover:bg-[#C96848] disabled:cursor-not-allowed disabled:opacity-70"
           >
             {loading ? <Spinner size="sm" /> : <WandSparkles className="h-5 w-5 shrink-0" />}

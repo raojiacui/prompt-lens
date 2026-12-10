@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { modelRegistry } from "../../lib/ai/model-registry";
 
 for (const locale of ["zh", "en"]) for (const width of [1440, 390]) for (const paid of [true, false]) {
   test(`${paid ? "paid" : "free"} upload modes ${locale} ${width}`, async ({ page, context }) => {
@@ -22,8 +21,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) for (const p
     await page.goto("/dashboard?tab=analyze");
     await expect(page.locator('select option[value="auto"]')).toHaveCount(0);
     await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model")).toHaveValue("analysis-deepseek-v4-1-flash");
-    const expectedModels = modelRegistry.filter(model => model.category === "analysis" && model.enabled);
-    await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model").locator("option")).toHaveText(expectedModels.map(model => model.displayName));
+    await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model").locator("option")).toHaveText(["DeepSeek V4.1 Flash", "Gemini 3.6 Flash"]);
     expect(modelRequests).toBe(0);
     await expect(page.locator("option").filter({ hasText: /Gemini 2\.5 Pro/i })).toHaveCount(0);
     await expect(page.getByText(locale === "zh" ? "选择视频或图片" : "Choose a video or image", { exact: true })).toBeVisible();

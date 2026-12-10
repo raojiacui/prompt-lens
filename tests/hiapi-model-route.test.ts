@@ -1,0 +1,31 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { generationChoices } from "@/lib/ai/generation-models";
+const mocks = vi.hoisted(() => ({ session: vi.fn(), credential: vi.fn(), catalog: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.session } } }));
+vi.mock("@/lib/byok/credentials", () => ({ getUserCredential: mocks.credential }));
+vi.mock("@/lib/ai/hiapi-client", async original => ({ ...await original<typeof import("@/lib/ai/hiapi-client")>(), listHiapiModels: mocks.catalog }));
+import { GET } from "@/app/api/models/route";
+const request = (category = "video_generation") => new NextRequest(`https://local.test/api/models?provider=hiapi&category=${category}`);
+beforeEach(() => { vi.clearAllMocks(); mocks.session.mockResolvedValue({ user: { id: "alice" } }); mocks.credential.mockResolvedValue({ provider: "hiapi", apiKey: "private-catalog-key" }); });
+it("requires a logged-in user and that user's saved key", async () => {
+ mocks.session.mockResolvedValue(null); expect((await GET(request())).status).toBe(401); expect(mocks.credential).not.toHaveBeenCalled();
+ mocks.session.mockResolvedValue({ user: { id: "alice" } }); mocks.credential.mockResolvedValue(null); expect((await GET(request())).status).toBe(400); expect(mocks.catalog).not.toHaveBeenCalled();
+});
+it("shows only the registered video models visible to the current key", async () => {
+ mocks.catalog.mockResolvedValue([{ id: "wan3.0-video" }, { id: "unverified-model" }]);
+ const response=await GET(request()); const body=await response.json();
+ expect(body.models.map((m: { id: string }) => m.id)).toEqual(["hiapi-wan-3"]);
+ expect(mocks.credential).toHaveBeenCalledWith("alice", "hiapi"); expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+ expect(JSON.stringify(body)).not.toContain("private-catalog-key");
+});
+it("labels the actual HiAPI Gemini version and filters analysis permissions", async () => {
+ mocks.catalog.mockResolvedValue([{ id: "gemini-3.8-flash" }]);
+ const body=await (await GET(request("analysis"))).json();
+ expect(body.models).toHaveLength(1); expect(body.models[0]).toMatchObject({ id: "analysis-gemini-3-6-flash", provider: "hiapi", providerModelId: "gemini-3.8-flash", displayName: "Gemini 3.8 Flash" });
+});
+it("does not fall back to other providers when the catalog is unavailable", async () => {
+ mocks.catalog.mockRejectedValue(new Error("private upstream information"));
+ const response=await GET(request()); expect(response.status).toBe(502); expect(await response.text()).not.toContain("private upstream");
+});
+it("keeps HiAPI generation BYOK-only", () => { expect(generationChoices("hiapi", "platform")).toEqual([]); expect(generationChoices("hiapi", "byok")).toHaveLength(5); });

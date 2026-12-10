@@ -1,5 +1,6 @@
 "use client";
 
+import { useProviderModels } from "@/components/use-provider-models";
 import { ownKeyPaymentLabel, type UserProvider } from "@/lib/ai/providers";
 
 import type { GenerationVariant } from "@/lib/reference-video/types";
@@ -325,23 +326,13 @@ export function ReferenceVideoComposer({
   const [balanceRefresh, setBalanceRefresh] = useState(0);
   const [generationPayer, setGenerationPayer] = useState("platform");
   const activeProvider = generationPayer === "byok" ? creditStatus?.byokProvider || "kie" : "kie";
-  const [infistarModelIds, setInfistarModelIds] = useState<string[] | null>(null);
-  const [modelLoadError, setModelLoadError] = useState("");
+  const providerCatalog = useProviderModels(activeProvider, "video_generation", zh ? "zh" : "en");
+  const modelLoadError = providerCatalog.error;
   const models = useMemo(() => generationChoices(activeProvider, generationPayer === "byok" ? "byok" : "platform")
-    .filter(entry => activeProvider !== "infistar" || !infistarModelIds || infistarModelIds.includes(entry.providerModelId)).map(generationOption), [activeProvider, infistarModelIds, generationPayer]);
-  useEffect(() => {
-    if (activeProvider !== "infistar") return;
-    let cancelled = false;
-    setInfistarModelIds(null); setModelLoadError("");
-    void fetch("/api/models?category=video_generation&provider=infistar", { cache: "no-store" })
-      .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.error || "Model list unavailable"); return body; })
-      .then(body => { if (!cancelled) setInfistarModelIds(body.models.map((entry: ModelRegistryEntry) => entry.providerModelId)); })
-      .catch(error => { if (!cancelled) { setInfistarModelIds([]); setModelLoadError(error.message); } });
-    return () => { cancelled = true; };
-  }, [activeProvider]);
+    .filter(entry => activeProvider === "kie" || providerCatalog.models?.some(visible => visible.providerModelId === entry.providerModelId)).map(generationOption), [activeProvider, providerCatalog.models, generationPayer]);
   useEffect(() => {
     if (!models.some(item => item.id === model)) {
-      const preferred = activeProvider === "infistar" ? "doubao-seedance-2.0-mini" : defaultGenerationModelId;
+      const preferred = activeProvider === "infistar" ? "doubao-seedance-2.0-mini" : activeProvider === "hiapi" ? "seedance-2.5/text-to-video" : defaultGenerationModelId;
       setModel(models.find(item => item.id === preferred)?.id || models[0]?.id || preferred);
     }
   }, [models, model, activeProvider]);
@@ -1260,7 +1251,7 @@ export function ReferenceVideoComposer({
           updateVariantStage(index, stage);
         });
         const payload = result.body;
-        if (payload.code === "GENERATION_SUBMISSION_UNCONFIRMED") throw new GenerationSubmissionInterrupted();
+        if (payload.code === "GENERATION_SUBMISSION_UNCONFIRMED" || payload.outcome === "unknown") throw new GenerationSubmissionInterrupted();
         if (result.status >= 400)
           throw new Error(typeof payload.error === "string" ? payload.error : "Failed to create generation job");
         if (typeof payload.providerTaskId !== "string" || !payload.providerTaskId) throw new GenerationSubmissionInterrupted();
@@ -1291,7 +1282,7 @@ export function ReferenceVideoComposer({
               : submitError instanceof Error
               ? submitError.message
               : "Failed to create generation job",
-          notes: zh ? "任务提交失败，请检查后重试。" : "Submission failed.",
+          notes: submitError instanceof GenerationSubmissionInterrupted ? (zh ? "提交状态待核实。" : "Submission awaiting verification.") : (zh ? "任务提交失败，请检查后重试。" : "Submission failed."),
         };
         submittedVariants[index] = failedVariant;
         setVariants((current) =>
@@ -1773,7 +1764,7 @@ export function ReferenceVideoComposer({
               <button
                 type="button"
                 onClick={() => void createVideo()}
-                disabled={isRunning || (!pendingConfirmation && (!resolvedModel || (activeProvider === "infistar" && (!infistarModelIds?.length || Boolean(modelLoadError))) || (generationPayer === "platform" && (commercialEnabled !== true || creditPreview.state === "unavailable"))))}
+                disabled={isRunning || (!pendingConfirmation && (!resolvedModel || (activeProvider !== "kie" && (providerCatalog.loading || !providerCatalog.models?.length || Boolean(modelLoadError))) || (generationPayer === "platform" && (commercialEnabled !== true || creditPreview.state === "unavailable"))))}
                 className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-[#D97757] px-2 py-1 text-sm font-semibold leading-tight text-white transition-colors hover:bg-[#C96848] disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <WandSparkles className="h-5 w-5 shrink-0" />
@@ -1839,7 +1830,7 @@ export function ReferenceVideoComposer({
           </div>
         </div>
       </div>
-      {modelLoadError && <p role="alert" className="mx-auto max-w-[1680px] px-4 pb-4 text-sm text-destructive">{modelLoadError}</p>}
+      {modelLoadError && <div role="alert" className="mx-auto max-w-[1680px] px-4 pb-4 text-sm text-destructive">{modelLoadError} <button type="button" onClick={providerCatalog.reload} className="underline">{zh ? "重试加载模型" : "Retry loading models"}</button></div>}
       <div className="mx-auto max-w-[1680px] px-4 pb-8 lg:px-6"><GenerationHistory refreshKey={variants.map(variant => `${variant.providerTaskId}:${variant.status}`).join("|")} /></div>
     </main>
   );

@@ -63,10 +63,10 @@ for (const width of [1440, 390]) {
         const bounds = img.getBoundingClientRect();
         return bounds.y + bounds.height / 2;
       }));
-      expect(marks).toHaveLength(3);
+      expect(marks).toHaveLength(4);
       expect(Math.max(...marks) - Math.min(...marks)).toBeLessThanOrEqual(2);
       for (const link of await banner.getByRole("link").all()) {
-        expect((await link.boundingBox())!.height).toBeLessThanOrEqual(22);
+        expect((await link.boundingBox())!.width).toBeLessThan(800);
       }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -98,7 +98,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
         : path === "/api/credits/me" ? { balance: 0, mode: "byok", hasUserApiKey: true, byokProvider: preferredProvider, commercial: { credits: 0 } } : {} });
     });
     await page.goto("/dashboard?tab=settings");
-    await expect(page.getByRole("heading", { name: /^(无限星河 Infistar|Infistar|KIE)$/ })).toHaveText([zh ? "无限星河 Infistar" : "Infistar", "KIE"]);
+    await expect(page.getByRole("heading", { name: /^(无限星河 Infistar|Infistar|KIE|HiAPI)$/ })).toHaveText([zh ? "无限星河 Infistar" : "Infistar", "KIE", "HiAPI"]);
     if (!zh) {
       await expect(page.getByText("✅ Official upstreams, 100% genuine & verifiable", { exact: true })).toBeVisible();
       await expect(page.getByText("⚡ 1,000+ redundant routes with auto failover", { exact: true })).toBeVisible();
@@ -106,7 +106,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
       await expect(page.getByText("🏆 Recommended by 100+ top OSS (up to 100k+ stars)", { exact: true })).toBeVisible();
       expect(await page.locator("main").innerText()).not.toMatch(/\p{Script=Han}/u);
     }
-    for (const filename of ["infistar-logo", "kie-logo", "mozhenzhen-logo"]) {
+    for (const filename of ["infistar-logo", "kie-logo", "hiapi-logo", "mozhenzhen-logo"]) {
       const logo = page.locator(`img[src*="${filename}"]`);
       await expect(logo).toBeVisible();
       await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);

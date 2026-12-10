@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { INFISTAR_REGISTRATION_URL, KIE_REGISTRATION_URL, MODEL_VERIFICATION_URL, USER_PROVIDERS, type UserProvider } from "@/lib/ai/providers";
+import { INFISTAR_REGISTRATION_URL, KIE_REGISTRATION_URL, HIAPI_REGISTRATION_URL, MODEL_VERIFICATION_URL, USER_PROVIDERS, providerName, type UserProvider } from "@/lib/ai/providers";
 
 type ApiKey = { id: string; provider: UserProvider; isActive: boolean; apiKey: string; decryptError?: boolean };
 type Notice = { type: "success" | "error"; text: string };
@@ -55,18 +55,22 @@ export function ApiKeySettings() {
   return <div className="space-y-6">
     <div className="max-w-2xl"><h2 className="text-xl font-semibold text-[var(--color-text-primary)]" style={{ fontFamily: "var(--font-heading)" }}>{t("apiKey")}</h2><p className="mt-2 text-sm leading-6 text-[var(--color-text-secondary)]">{t("addDesc")}</p></div>
     {notices.global && <p role="alert" className="text-sm text-[var(--color-error)]">{notices.global.text}</p>}
-    {/* The HiAPI card (copy, logo, links) is designed by the maintainers; until then it is not listed. */}
-    {USER_PROVIDERS.filter(provider => provider !== "hiapi").map(provider => {
+    {USER_PROVIDERS.map(provider => {
       const saved = keys.filter(key => key.provider === provider);
       const key = saved[0]; const current = preferred === provider;
-      const name = provider === "infistar" ? (locale === "en" ? "Infistar" : "无限星河 Infistar") : "KIE";
+      const name = providerName(provider, locale);
+      const logo = provider === "infistar" ? "/partners/infistar-logo.jpg" : provider === "hiapi" ? "/partners/hiapi-logo.svg" : "/partners/kie-logo.png";
+      const registration = provider === "infistar" ? INFISTAR_REGISTRATION_URL : provider === "hiapi" ? HIAPI_REGISTRATION_URL : KIE_REGISTRATION_URL;
+      const registerLabel = provider === "infistar" ? "infistarRegister" : provider === "hiapi" ? "hiapiRegister" : "kieRegister";
+      const placeholder = provider === "infistar" ? "placeholderInfistar" : provider === "hiapi" ? "placeholderHiapi" : "placeholderKie";
       const notice = notices[provider];
-      return <Card key={provider} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
+      return <Card key={provider} role="region" aria-label={name} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
         <CardHeader className="gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3"><Image src={provider === "infistar" ? "/partners/infistar-logo.jpg" : "/partners/kie-logo.png"} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
+            <div className="flex flex-wrap items-center gap-3"><Image src={logo} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
+          {provider === "hiapi" && <CardDescription className="leading-6">{t("hiapiDesc")}<span className="mt-1 block">{t("hiapiAvailability")}</span></CardDescription>}
           {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}</CardDescription>}
           {provider === "infistar" && (
             <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
@@ -86,7 +90,7 @@ export function ApiKeySettings() {
               </div>
             </div>
           )}
-          <a href={provider === "infistar" ? INFISTAR_REGISTRATION_URL : KIE_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-[var(--color-accent-orange)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t(provider === "infistar" ? "infistarRegister" : "kieRegister")}<ArrowUpRight size={15} /></a>
+          <a href={registration} target="_blank" rel="noopener noreferrer sponsored" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-[var(--color-accent-orange)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">{t(registerLabel)}<ArrowUpRight size={15} /></a>
         </CardHeader>
         <CardContent className="space-y-4">
           {loading ? <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)]"><Spinner size="sm" />{t("loadingKeys")}</div> : key && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-base)] px-4 py-3">
@@ -94,7 +98,7 @@ export function ApiKeySettings() {
             <div className="flex flex-wrap gap-2">{!current && !key.decryptError && <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void action(provider, "prefer")}>{t("setPreferred")}</Button>}{saved.map(record => <Button key={record.id} size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => void action(provider, "delete", record.id)} aria-label={`${t("delete")} ${name} ${record.apiKey}`}>{t("delete")}</Button>)}</div>
           </div>}
           <label htmlFor={`key-${provider}`} className="block text-sm font-medium text-[var(--color-text-primary)]">{key ? t("replaceKey") : t("enterApiKey")}</label>
-          <div className="flex flex-col gap-2 sm:flex-row"><Input id={`key-${provider}`} type="password" autoComplete="off" spellCheck={false} value={drafts[provider]} onChange={event => setDrafts(value => ({ ...value, [provider]: event.target.value }))} placeholder={t(provider === "infistar" ? "placeholderInfistar" : "placeholderKie")} disabled={loading || Boolean(busy)} className="min-w-0 flex-1 bg-[var(--color-bg-base)]" /><Button className="bg-[var(--color-accent-orange)] hover:bg-[var(--color-accent-orange-hover)] sm:shrink-0" disabled={loading || Boolean(busy) || !drafts[provider].trim()} onClick={() => void action(provider, "save")}>{busy === `${provider}:save` ? <><Spinner size="sm" />{t("validatingAndSaving")}</> : t("saveApiKey")}</Button></div>
+          <div className="flex flex-col gap-2 sm:flex-row"><Input id={`key-${provider}`} type="password" autoComplete="off" spellCheck={false} value={drafts[provider]} onChange={event => setDrafts(value => ({ ...value, [provider]: event.target.value }))} placeholder={t(placeholder)} disabled={loading || Boolean(busy)} className="min-w-0 flex-1 bg-[var(--color-bg-base)]" /><Button className="bg-[var(--color-accent-orange)] hover:bg-[var(--color-accent-orange-hover)] sm:shrink-0" disabled={loading || Boolean(busy) || !drafts[provider].trim()} onClick={() => void action(provider, "save")}>{busy === `${provider}:save` ? <><Spinner size="sm" />{t("validatingAndSaving")}</> : t("saveApiKey")}</Button></div>
           {notice && <p role={notice.type === "error" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${notice.type === "error" ? "bg-[var(--color-error)]/10 text-[var(--color-error)]" : "bg-[var(--color-success)]/10 text-[var(--color-success)]"}`}>{notice.text}</p>}
         </CardContent>
       </Card>;

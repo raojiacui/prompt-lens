@@ -4,6 +4,7 @@ import { isUserProvider } from "@/lib/ai/providers";
 import { auth } from "@/lib/auth";
 import { getUserCredential } from "@/lib/byok/credentials";
 import { listInfistarModels } from "@/lib/ai/infistar-client";
+import { hiapiAnalysisModels } from "@/lib/ai/hiapi-analysis-models";
 import { hiapiErrorResponse, listHiapiModels } from "@/lib/ai/hiapi-client";
 
 function parseCategory(value: string | null): ModelCategory | undefined {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   const provider = isUserProvider(requestedProvider) ? requestedProvider : "kie";
   const auto = request.nextUrl.searchParams.get("auto") === "1";
   if (!auto) {
-    const models = listModels(category, provider);
+    const models = provider === "hiapi" && category === "analysis" ? hiapiAnalysisModels() : listModels(category, provider);
     if (provider === "hiapi") {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

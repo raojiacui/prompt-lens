@@ -75,6 +75,7 @@
         "@vitejs/plugin-react": "^4.3.4",
         "autoprefixer": "^10.4.20",
         "drizzle-kit": "^0.31.11",
+        "esbuild": "0.28.2",
         "eslint": "^9.18.0",
         "eslint-config-next": "^15.5.27",
         "playwright": "^1.49.1",

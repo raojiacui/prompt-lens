@@ -3,7 +3,7 @@ import type { ModelRegistryEntry } from "./model-registry";
 export const DEFAULT_HIAPI_VIDEO_MODEL = "seedance-2.5/text-to-video";
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const base = { provider: "hiapi", enabled: true } as const;
+const base = { provider: "hiapi" as const, enabled: true, billingModes: ["byok"] as Array<"byok" | "platform"> };
 
 /**
  * HiAPI model IDs verified against GET https://api.hiapi.sh/v1/models and each
