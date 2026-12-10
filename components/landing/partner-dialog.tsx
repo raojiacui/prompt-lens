@@ -2,15 +2,18 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight, Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { INFISTAR_REGISTRATION_URL, KIE_REGISTRATION_URL, HIAPI_REGISTRATION_URL } from "@/lib/ai/providers";
 import { isPartnerDialogDismissed, PARTNER_DIALOG_DISMISS_KEY, partnerDialogDay } from "@/lib/partner-dialog";
 
 const partners = [
-  { name: "Infistar", logo: "/partners/infistar-logo.jpg", href: INFISTAR_REGISTRATION_URL, offer: "announcementOffer", category: "partnerInfistarCategory", isNew: false },
-  { name: "KIE", logo: "/partners/kie-logo.png", href: KIE_REGISTRATION_URL, offer: "announcementKieOffer", category: "partnerKieCategory", isNew: false },
-  { name: "HiAPI", logo: "/partners/hiapi-logo.svg", href: HIAPI_REGISTRATION_URL, offer: "announcementHiapiOffer", category: "partnerHiapiCategory", isNew: true },
+  { name: "Infistar", logo: "/partners/infistar-logo.jpg", href: INFISTAR_REGISTRATION_URL, category: "partnerInfistarCategory",
+    features: ["partnerInfistarFeature1", "partnerInfistarFeature2", "partnerInfistarFeature3"], bonus: "¥5", bonusUnit: "partnerInfistarBonusUnit", bonusNote: "partnerInfistarBonusNote" },
+  { name: "KIE", logo: "/partners/kie-logo.png", href: KIE_REGISTRATION_URL, category: "partnerKieCategory",
+    features: ["partnerKieFeature1", "partnerKieFeature2", "partnerKieFeature3"], bonus: "80", bonusUnit: "partnerKieBonusUnit", bonusNote: "partnerKieBonusNote" },
+  { name: "HiAPI", logo: "/partners/hiapi-logo.svg", href: HIAPI_REGISTRATION_URL, category: "partnerHiapiCategory",
+    features: ["partnerHiapiFeature1", "partnerHiapiFeature2", "partnerHiapiFeature3"], bonus: "200", bonusUnit: "partnerHiapiBonusUnit", bonusNote: "partnerHiapiBonusNote" },
 ] as const;
 
 export function PartnerDialog() {
@@ -87,10 +90,16 @@ export function PartnerDialog() {
                 <div className="flex flex-wrap items-center gap-3">
                   <Image src={partner.logo} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-lg object-contain" />
                   <h3 className="text-xl font-semibold">{partner.name}</h3>
-                  {partner.isNew && <span className="rounded-md bg-[#f4e2d4] px-2 py-1 text-xs font-medium text-[#91432c]">{t("partnerNew")}</span>}
                 </div>
                 <p className="mt-4 text-base font-medium leading-relaxed">{t(partner.category)}</p>
-                <p className="mt-3 flex-1 text-base leading-relaxed text-[#756052]">{t(partner.offer)}</p>
+                <ul aria-label={t("partnerFeatures", { provider: partner.name })} className="mt-4 flex-1 space-y-3 text-base leading-relaxed text-[#756052]">
+                  {partner.features.map(feature => <li key={feature} className="flex items-start gap-2"><Check size={16} aria-hidden="true" className="mt-1.5 shrink-0 text-[#9b5e42]" /><span>{t(feature)}</span></li>)}
+                </ul>
+                <section aria-label={t("partnerSignupBenefit")} className="mt-5 rounded-lg border border-[#ead9c5] bg-[#f6ebdc] p-4">
+                  <h4 className="text-sm font-medium text-[#80624d]">{t("partnerSignupBenefit")}</h4>
+                  <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1"><strong className="text-3xl font-semibold tracking-tight text-[#914128]">{partner.bonus}</strong><span className="text-sm font-medium text-[#694e3e]">{t(partner.bonusUnit)}</span></p>
+                  <p className="mt-2 text-sm leading-relaxed text-[#756052]">{t(partner.bonusNote)}</p>
+                </section>
                 <a href={partner.href} aria-label={t("partnerVisitProvider", { provider: partner.name })} target="_blank" rel="noopener noreferrer sponsored"
                   className="mt-6 inline-flex min-h-11 items-center justify-between gap-3 rounded-lg border border-[#ddc7b3] px-3 py-2 text-base font-semibold text-[#924128] transition-colors hover:bg-[#f5e9dd] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b422a]">
                   {t("announcementRegister")}<ArrowUpRight size={17} aria-hidden="true" />
@@ -98,6 +107,7 @@ export function PartnerDialog() {
               </article>
             ))}
           </div>
+          <p className="mt-5 text-sm leading-relaxed text-[#756052]">{t("partnerBenefitsNote")}</p>
         </div>
         <footer className="flex shrink-0 flex-col gap-3 border-t border-[#e5dbcf] bg-[#f2ece3] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p className="text-sm leading-relaxed text-[#756052]">{t("partnerDismissHint")}</p>

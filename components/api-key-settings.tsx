@@ -70,8 +70,8 @@ export function ApiKeySettings() {
             <div className="flex flex-wrap items-center gap-3"><Image src={logo} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
             {current && <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-success)]"><Check size={14} />{t("preferred")}</span>}
           </div>
-          {provider === "hiapi" && <CardDescription className="leading-6">{t("hiapiDesc")}<span className="mt-1 block">{t("hiapiAvailability")}</span></CardDescription>}
-          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}</CardDescription>}
+          {provider === "hiapi" && <CardDescription className="leading-6">{t("hiapiDesc")}<span className="mt-1 block">{t("hiapiAvailability")}</span><span className="mt-2 block font-medium text-[var(--color-accent-orange)]">{t("hiapiGift")}</span></CardDescription>}
+          {provider === "kie" && <CardDescription className="leading-6">{t("kieDesc")}<span className="mt-2 block">{t("kieGift")}</span></CardDescription>}
           {provider === "infistar" && (
             <div className="space-y-1 text-sm leading-6 text-[var(--color-text-secondary)]">
               <p><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="text-[var(--color-accent-orange)] hover:underline">{t("infistarBrand")}</a>{t("infistarDesc")}</p>
