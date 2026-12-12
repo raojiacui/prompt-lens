@@ -48,6 +48,24 @@ it("returns safe failure and billing evidence without exposing raw provider erro
   expect(body).toMatchObject({ state: "failed", failureCode: "PROVIDER_MODEL_FAILED", chargedCredits: 0, payer: "platform" });
   expect(JSON.stringify(body)).not.toContain("provider-secret");
 });
+it.each([
+  ["review", { failureCode: "OUTPUT_REVIEW_REQUIRED", code: "OUTPUT_REVIEW_REQUIRED" }],
+  ["running", { stage: "reviewing_output" }],
+])("identifies generated output awaiting moderation while %s", async (state, result) => {
+  const task = await mocks.find();
+  mocks.find.mockResolvedValue({ ...task, kind: "generation", state, input: {}, result });
+  const body = await (await call()).json();
+  expect(body).toMatchObject({ state, stage: "reviewing_output" });
+  expect(body.error).toContain("视频已生成");
+  expect(body.videoUrl).toBeUndefined();
+});
+it("keeps unknown model submission separate from output moderation", async () => {
+  const task = await mocks.find();
+  mocks.find.mockResolvedValue({ ...task, kind: "generation", state: "review", input: {}, result: { code: "TASK_REQUIRES_RECONCILIATION", review: { reason: "provider_unknown" } } });
+  const body = await (await call()).json();
+  expect(body).toMatchObject({ state: "review", reviewReason: "provider_unknown" });
+  expect(body.stage).toBeUndefined();
+});
 it("identifies BYOK analysis and preserves paid splitting settlement", async () => {
   const task = await mocks.find();
   mocks.find.mockResolvedValue({ ...task, state: "completed", input: { pricing: { scenes: [1, 2], payer: "byok_split" } }, result: { ...task.result, chargedCredits: 5 } });

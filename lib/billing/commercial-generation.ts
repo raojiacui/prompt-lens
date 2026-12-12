@@ -191,12 +191,12 @@ export async function reconcileCommercialGeneration(taskId: string) {
       } else if (delivery.status === "review") {
         await db.update(commercialTasks).set({
           state: "review",
-          result: sql`${commercialTasks.result} || ${JSON.stringify({ code: "OUTPUT_REVIEW_REQUIRED", failureCode: "OUTPUT_REVIEW_REQUIRED" })}::jsonb`,
+          result: sql`${commercialTasks.result} || ${JSON.stringify({ code: "OUTPUT_REVIEW_REQUIRED", failureCode: "OUTPUT_REVIEW_REQUIRED", stage: "reviewing_output" })}::jsonb`,
           updatedAt: new Date(),
         }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
       } else {
         await db.update(commercialTasks).set({
-          result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: delivery.retryAfter ?? Date.now() + 60_000 })}::jsonb`,
+          result: sql`${commercialTasks.result} || ${JSON.stringify({ stage: "reviewing_output", queryAfter: delivery.retryAfter ?? Date.now() + 60_000 })}::jsonb`,
         }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
       }
       return;

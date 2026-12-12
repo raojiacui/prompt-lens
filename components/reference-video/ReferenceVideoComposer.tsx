@@ -991,9 +991,9 @@ export function ReferenceVideoComposer({
                 ? advanceGenerationProgress(variant.lifecycle, result.payload.stage === "reviewing_output" ? "reviewing_output" : result.payload.state === "queued" ? "queued" : "generating") : variant.lifecycle),
               connection: "ok" as const,
             } : undefined,
-            notes: taskId.startsWith("commercial:")
-                ? (zh ? `正在生成，已预留 ${result.payload.credits} 积分。` : `Generating. ${result.payload.credits} credits reserved.`)
-                : result.payload.stage === "reviewing_output" ? (zh ? "视频已生成，正在审核输出内容，审核通过后展示。" : "Video generated. Reviewing output before display.")
+            notes: result.payload.stage === "reviewing_output"
+                ? (zh ? "视频已生成，正在审核输出内容，审核通过后展示。" : "Video generated. Reviewing output before display.")
+                : taskId.startsWith("commercial:") ? (zh ? `正在生成，已预留 ${result.payload.credits} 积分。` : `Generating. ${result.payload.credits} credits reserved.`)
                 : (zh ? "正在生成视频，等待模型返回结果……" : "Generating video. Checking provider status..."),
           };
         });
