@@ -89,12 +89,6 @@ export async function GET(request: NextRequest, { params }: Context) {
   const input = task.input as { pricing?: { scenes: unknown[]; automaticSplit?: boolean; payer?: string }; keySource?: string; retry?: { sceneVersions: unknown[] }; longVideoAllowed?: boolean; mediaType?: string };
   const payer = input.keySource === "user" || (input.pricing?.payer && input.pricing.payer !== "platform") ? "byok" : "platform";
   const code = result.failureCode ?? result.code;
-  // Older held tasks already carry the failure code but no explicit stage.
-  const outputReview = task.kind === "generation" && ["running", "review"].includes(task.state)
-    && (code === "OUTPUT_REVIEW_REQUIRED" || result.stage === "reviewing_output");
-  const outputReviewError = outputReview ? task.state === "review"
-    ? "视频已生成，输出安全审核需要复核，暂不展示。"
-    : "视频已生成，正在进行输出内容审核，审核通过后展示。" : undefined;
   const failureCode = typeof code === "string" && /^[A-Z_]{1,80}$/.test(code) ? code : undefined;
   const success = Array.isArray(result.successfulSceneIds) ? result.successfulSceneIds.length : 0;
   const retryAvailable = task.kind === "analysis" && ["completed", "failed"].includes(task.state) && !result.nextTaskId && Boolean(result.assets) && success < (input.pricing?.scenes.length || 0);
@@ -115,5 +109,5 @@ export async function GET(request: NextRequest, { params }: Context) {
       createdAt: analysisSceneJobs.createdAt, updatedAt: analysisSceneJobs.updatedAt,
       result: sql<Record<string, unknown>>`jsonb_build_object('phase', ${analysisSceneJobs.result}->'phase', 'phaseStartedAt', ${analysisSceneJobs.result}->'phaseStartedAt', 'hasPendingBlueprint', jsonb_typeof(${analysisSceneJobs.result}->'pendingBlueprint') = 'object', 'timings', ${analysisSceneJobs.result}->'timings', 'failureCode', ${analysisSceneJobs.result}->'failureCode')`,
     }).from(analysisSceneJobs).where(eq(analysisSceneJobs.taskId, id)).orderBy(asc(analysisSceneJobs.sceneIndex))) : undefined;
-  return NextResponse.json({ id: task.id, kind: task.kind, state: task.state, phase, automaticSplit: task.kind === "workflow_analysis" ? input.longVideoAllowed === true : input.pricing?.automaticSplit, mediaType: task.kind === "workflow_analysis" ? input.mediaType : "video", startedAt: task.createdAt.getTime(), diagnostics, progressUpdatedAt: task.updatedAt.getTime(), saveRecoveryPending, credits: task.credits, chargedCredits: result.chargedCredits, projectId: result.projectId, bundle, videoUrl: result.videoUrl, retryAvailable, nextTaskId: result.nextTaskId, totalScenes, completedScenes, partial, payer, failureCode, ...(outputReview ? { stage: "reviewing_output", error: outputReviewError } : { error: result.error }), reviewReason: (result.review as { reason?: string } | undefined)?.reason }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ id: task.id, kind: task.kind, state: task.state, phase, automaticSplit: task.kind === "workflow_analysis" ? input.longVideoAllowed === true : input.pricing?.automaticSplit, mediaType: task.kind === "workflow_analysis" ? input.mediaType : "video", startedAt: task.createdAt.getTime(), diagnostics, progressUpdatedAt: task.updatedAt.getTime(), saveRecoveryPending, credits: task.credits, chargedCredits: result.chargedCredits, projectId: result.projectId, bundle, videoUrl: result.videoUrl, retryAvailable, nextTaskId: result.nextTaskId, totalScenes, completedScenes, partial, payer, failureCode, error: result.error, reviewReason: (result.review as { reason?: string } | undefined)?.reason }, { headers: { "Cache-Control": "private, no-store" } });
 }

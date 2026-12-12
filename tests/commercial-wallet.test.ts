@@ -375,6 +375,32 @@ describe("Commercial wallet transactions on isolated Postgres", () => {
       expect(task).toMatchObject({ state: "failed", result: { failureCode: "PROVIDER_MODEL_FAILED", chargedCredits: 0 } });
     }
   });
+  it("delivers existing output holds through normal provider polling and settles exactly once", async () => {
+    await grant(200, 10);
+    vi.stubEnv("COMMERCIAL_CONSUMPTION_ENABLED", "true");
+    vi.stubEnv("KIE_API_KEY", "test-key");
+    const quote = await quoteCommercialGeneration(userId, { model: "veo-fast", userPrompt: "A cat walking in sunlight", duration: 8, quality: "720p" });
+    await confirmCommercialTask(userId, quote.id);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "retired-output-hold" } }))
+      .mockResolvedValueOnce(Response.json({ code: 200, data: { taskId: "retired-output-hold", successFlag: 1, response: { resultUrls: ["https://example.com/recovered.mp4"] } } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await runCommercialTask(quote.id);
+    await testDb.update(schema.commercialTasks).set({ state: "review", result: { code: "OUTPUT_REVIEW_REQUIRED", failureCode: "OUTPUT_REVIEW_REQUIRED", stage: "reviewing_output" } }).where(eq(schema.commercialTasks.id, quote.id));
+    await testDb.update(schema.videoGeneration).set({ status: "review", rawResponse: { billing: { commercialTaskId: quote.id }, outputReview: { state: "review" } } }).where(eq(schema.videoGeneration.taskId, "retired-output-hold"));
+    const [unrelated] = await testDb.insert(schema.commercialTasks).values({ userId, kind: "generation", state: "review", input: {}, result: { code: "TASK_REQUIRES_RECONCILIATION", review: { reason: "provider_unknown" } }, expiresAt: new Date() }).returning();
+    const recovery = readFileSync("scripts/recover-retired-output-review.sql", "utf8");
+    await client.exec(recovery);
+    await client.exec(recovery);
+    expect((await testDb.select().from(schema.commercialTasks).where(eq(schema.commercialTasks.id, unrelated.id)))[0].state).toBe("review");
+    vi.stubEnv("VERCEL_PROJECT_ID", "prj_wGvOLlXsOzpVUGZiK3spsAIxXAjI");
+    await reconcileCommercialGeneration(quote.id);
+    await reconcileCommercialGeneration(quote.id);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((await testDb.select().from(schema.commercialTasks).where(eq(schema.commercialTasks.id, quote.id)))[0]).toMatchObject({ state: "completed", result: { videoUrl: "https://example.com/recovered.mp4", chargedCredits: quote.credits } });
+    expect((await testDb.select().from(schema.videoGeneration).where(eq(schema.videoGeneration.taskId, "retired-output-hold")))[0]).toMatchObject({ status: "completed", videoUrl: "https://example.com/recovered.mp4", rawResponse: { billing: { commercialTaskId: quote.id } } });
+    expect(await balance()).toMatchObject({ heldCredits: 0, credits: 200 - quote.credits });
+  });
   it("rejects unsupported paid Veo settings before quoting", async () => {
     vi.stubEnv("KIE_API_KEY", "test-key");
     for (const override of [{ duration: 5 }, { quality: "480p" }, { model: "veo-quality", quality: "4k" }, { referenceVideoUrl: "https://example.com/video.mp4" }]) {

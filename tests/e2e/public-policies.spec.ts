@@ -34,7 +34,7 @@ for (const locale of ["zh", "en"] as const) {
           await expect(aup).toContainText(locale === "zh" ? "举报和申诉均适用此时限" : "both reports and appeals");
           await expect(aup).toContainText(locale === "zh" ? "预计完成时间" : "estimated completion time");
           await expect(aup).toContainText("Waffo Prompt Sift");
-          await expect(aup).toContainText("Google Cloud Video Intelligence");
+          await expect(aup).not.toContainText("Google Cloud Video Intelligence");
           await expect(aup).not.toContainText(locale === "zh" ? "尚未上线的独立自动" : "screening not yet released");
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
