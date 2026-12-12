@@ -45,7 +45,9 @@ export async function GET(request: NextRequest) {
     await reconcileTerminalIndependentAnalysis(undefined, 20);
     await dispatchQueuedSceneJobs();
     await pruneAnalysisProviderSlots();
-    const generation = await db.select({ id: commercialTasks.id }).from(commercialTasks).where(and(eq(commercialTasks.kind, "generation"), eq(commercialTasks.state, "running"))).orderBy(sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0)`, asc(commercialTasks.updatedAt)).limit(3);
+    const generation = await db.select({ id: commercialTasks.id }).from(commercialTasks).where(and(eq(commercialTasks.kind, "generation"), eq(commercialTasks.state, "running"),
+      sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0) <= ${Date.now()}`,
+    )).orderBy(sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0)`, asc(commercialTasks.updatedAt)).limit(3);
     for (const task of generation) { try { await reconcileCommercialGeneration(task.id); } catch { /* Leave an uncertain provider result reserved. */ } }
   }
   const [queued] = await db.select({ id: commercialTasks.id, kind: commercialTasks.kind }).from(commercialTasks).where(and(

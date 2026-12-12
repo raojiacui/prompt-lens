@@ -22,7 +22,7 @@ import { refreshWalletBalance } from "@/lib/billing/use-wallet-balance";
 import { LiveCreditBalanceLink } from "@/components/workflow/credit-balance-link";
 import { GenerationHistory } from "./generation-history";
 import { GenerationTaskProgress } from "./generation-task-progress";
-import { advanceGenerationProgress, type GenerationStage } from "@/lib/reference-video/generation-progress";
+import { advanceGenerationProgress, isGenerationStage, type GenerationStage } from "@/lib/reference-video/generation-progress";
 import { readGenerationSubmission, GenerationSubmissionInterrupted } from "@/lib/reference-video/read-generation-submission";
 import type { KeyboardEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -56,7 +56,6 @@ type GenerationStatusPayload = {
   credits?: number;
   chargedCredits?: number;
   status?: string;
-  stage?: "reviewing_output";
   providerTaskId?: string;
   videoUrl?: string;
   error?: string;
@@ -821,7 +820,12 @@ export function ReferenceVideoComposer({
             (variant) => variant.providerTaskId || variant.videoUrl || variant.lifecycle,
           )
         )
-          setVariants(restoredGeneration.map(variant => !variant.providerTaskId && ["queued", "generating"].includes(variant.status)
+          setVariants(restoredGeneration.map(variant => ({ ...variant,
+            lifecycle: variant.lifecycle ? { ...variant.lifecycle,
+              stage: isGenerationStage(variant.lifecycle.stage) ? variant.lifecycle.stage : variant.status === "completed" ? "complete" as const : "generating" as const,
+              completed: Array.isArray(variant.lifecycle.completed) ? variant.lifecycle.completed.filter(isGenerationStage) : [],
+            } : undefined,
+          })).map(variant => !variant.providerTaskId && ["queued", "generating"].includes(variant.status)
             ? {
               ...variant, status: "review",
               lifecycle: variant.lifecycle ? { ...variant.lifecycle, finishedAt: Date.now() } : undefined,
@@ -945,6 +949,7 @@ export function ReferenceVideoComposer({
             return {
               ...variant,
               status: "completed" as const,
+              error: undefined,
               progress: 100,
               lifecycle: { ...advanceGenerationProgress(variant.lifecycle, "complete"), finishedAt: Date.now() },
               providerTaskId,
@@ -974,15 +979,10 @@ export function ReferenceVideoComposer({
           }
 
           if (result.payload.status === "review") {
-            if (result.payload.stage === "reviewing_output") return {
-              ...variant, status: "review" as const,
-              lifecycle: variant.lifecycle ? { ...advanceGenerationProgress(variant.lifecycle, "reviewing_output"), finishedAt: Date.now() } : undefined,
-              error: result.payload.error || (zh ? "视频需要人工复核，暂不展示。" : "Output requires manual review."),
-              notes: result.payload.error || (zh ? "视频需要人工复核，暂不展示。" : "Output requires manual review."),
-            };
             return {
               ...variant,
               status: "review" as const,
+              error: undefined,
               lifecycle: variant.lifecycle ? { ...variant.lifecycle, connection: "ok" as const, updatedAt: Date.now() } : undefined,
               providerTaskId,
               notes: zh
@@ -994,15 +994,14 @@ export function ReferenceVideoComposer({
           return {
             ...variant,
             providerTaskId,
-            progress: Math.max(variant.progress, result.payload.stage === "reviewing_output" ? 88 : 28),
+            error: undefined,
+            progress: Math.max(variant.progress, 28),
             lifecycle: variant.lifecycle ? {
-              ...(variant.lifecycle.stage !== (result.payload.stage === "reviewing_output" ? "reviewing_output" : result.payload.state === "queued" ? "queued" : "generating")
-                ? advanceGenerationProgress(variant.lifecycle, result.payload.stage === "reviewing_output" ? "reviewing_output" : result.payload.state === "queued" ? "queued" : "generating") : variant.lifecycle),
+              ...(variant.lifecycle.stage !== (result.payload.state === "queued" ? "queued" : "generating")
+                ? advanceGenerationProgress(variant.lifecycle, result.payload.state === "queued" ? "queued" : "generating") : variant.lifecycle),
               connection: "ok" as const,
             } : undefined,
-            notes: taskId.startsWith("commercial:")
-                ? (zh ? `正在生成，已预留 ${result.payload.credits} 积分。` : `Generating. ${result.payload.credits} credits reserved.`)
-                : result.payload.stage === "reviewing_output" ? (zh ? "视频已生成，正在审核输出内容，审核通过后展示。" : "Video generated. Reviewing output before display.")
+            notes: taskId.startsWith("commercial:") ? (zh ? `正在生成，已预留 ${result.payload.credits} 积分。` : `Generating. ${result.payload.credits} credits reserved.`)
                 : (zh ? "正在生成视频，等待模型返回结果……" : "Generating video. Checking provider status..."),
           };
         });

@@ -1,6 +1,4 @@
 import { assertPromptAllowed } from "@/lib/safety/waffo-prompt-scan";
-import { requiresVideoOutputModeration } from "@/lib/safety/video-output-moderation";
-import { reconcileVideoDelivery } from "@/lib/safety/video-output-delivery";
 import type { GenerationReporter } from "@/lib/reference-video/generation-submission-response";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db, commercialTasks, commercialWallets, mediaCleanupJobs, projects, sceneVersions, videoGeneration } from "@/lib/db";
@@ -163,7 +161,9 @@ export async function reconcileCommercialGeneration(taskId: string) {
     if (reviewed) console.error("commercial.generation.orphaned_submission", { taskId, updatedAt: orphan.updatedAt.toISOString() });
     return;
   }
-  const [task] = await db.update(commercialTasks).set({ result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 15000 })}::jsonb` }).where(and(eq(commercialTasks.id, taskId), eq(commercialTasks.kind, "generation"), inArray(commercialTasks.state, ["running", "review"]), isNotNull(commercialTasks.providerTaskId), sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0) < ${Date.now()}`)).returning();
+  // Hold a lease across provider I/O, including competing status requests.
+  const [task] = await db.update(commercialTasks).set({ result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 5 * 60_000 })}::jsonb` }).where(and(eq(commercialTasks.id, taskId), eq(commercialTasks.kind, "generation"), inArray(commercialTasks.state, ["running", "review"]),
+    isNotNull(commercialTasks.providerTaskId), sql`COALESCE((${commercialTasks.result}->>'queryAfter')::bigint, 0) < ${Date.now()}`)).returning();
   if (!task?.providerTaskId) return;
   const input = task.input as GenerationSnapshot;
   const key = getPlatformKieApiKey();
@@ -174,27 +174,11 @@ export async function reconcileCommercialGeneration(taskId: string) {
     try { if (new URL(status.videoUrl || "").protocol !== "https:") return; } catch { return; }
   }
   if (status.state === "success" && status.videoUrl) {
-    if (requiresVideoOutputModeration()) {
-      // Paid-video results need the same post-generation release gate as BYOK.
-      // Do not settle or expose a URL until the external moderation workflow accepts.
-      const record = await db.query.videoGeneration.findFirst({
-        where: and(eq(videoGeneration.userId, task.userId), eq(videoGeneration.taskId, task.providerTaskId)),
-      });
-      if (!record) return; // No durable record: do not publish output.
-      const delivery = await reconcileVideoDelivery(record, status);
-      if (delivery.status === "success" && delivery.videoUrl) {
-        await settleGeneration(task, "completed", delivery.videoUrl);
-      } else if (delivery.status === "review") {
-        await db.update(commercialTasks).set({
-          state: "review",
-          result: sql`${commercialTasks.result} || ${JSON.stringify({ code: "OUTPUT_REVIEW_REQUIRED", failureCode: "OUTPUT_REVIEW_REQUIRED" })}::jsonb`,
-          updatedAt: new Date(),
-        }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
-      }
-      return;
-    }
     await settleGeneration(task, "completed", status.videoUrl);
   } else if (status.state === "fail") await settleGeneration(task, "failed", undefined, "PROVIDER_MODEL_FAILED");
+  else await db.update(commercialTasks).set({
+    result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 15_000 })}::jsonb`,
+  }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));
 }
 
 async function settleGeneration(task: typeof commercialTasks.$inferSelect, state: "completed" | "failed", videoUrl?: string, failureCode?: string) {
