@@ -48,7 +48,7 @@ export function useScriptVideo(projectId: string, versionId: string, revision: n
           lifecycle: advanceGenerationProgress(next.lifecycle, job.status === "completed" ? "complete" : "generating") };
       } else if (job.providerTaskId) {
         const status = await json(await fetchWithSessionRefresh(`/api/generation-jobs?taskId=${encodeURIComponent(job.providerTaskId)}`, { cache: "no-store" }));
-        const stage = status.status === "success" ? "complete" : status.stage === "reviewing_output" ? "reviewing_output" : "generating";
+        const stage = status.status === "success" ? "complete" : "generating";
         next = { ...next, status: status.status === "success" ? "completed" : status.status === "fail" ? "failed" : status.status === "review" ? "review" : "generating",
           videoUrl: status.status === "success" ? status.videoUrl : undefined, error: status.error,
           lifecycle: advanceGenerationProgress(next.lifecycle, stage) };

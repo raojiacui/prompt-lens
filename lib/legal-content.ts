@@ -5,7 +5,7 @@ export type PolicyDocument = {
   sections: { id: string; title: string; paragraphs: string[] }[];
 };
 
-export const POLICY_UPDATED_AT = "2026-11-19";
+export const POLICY_UPDATED_AT = "2026-12-12";
 export const POLICY_LINKS = [
   { kind: "terms", href: "/terms", zh: "服务条款", en: "Terms of Service" },
   { kind: "privacy", href: "/privacy", zh: "隐私政策", en: "Privacy Policy" },

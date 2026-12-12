@@ -51,7 +51,7 @@ async function fixture(page: Page) {
         }
       }
     } else if (path.endsWith("/script")) body = document;
-    else if (path === "/api/generation-jobs") body = { status: calls.result, stage: calls.result === "review" ? "reviewing_output" : undefined, videoUrl: calls.result === "success" ? "/remotion/remix-flow/rewrite-before.mp4" : undefined };
+    else if (path === "/api/generation-jobs") body = { status: calls.result, videoUrl: calls.result === "success" ? "/remotion/remix-flow/rewrite-before.mp4" : undefined };
     await route.fulfill({ json: body });
   });
   return calls;

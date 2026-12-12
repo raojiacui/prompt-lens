@@ -16,9 +16,6 @@ import { assertPromptAllowed } from "@/lib/safety/waffo-prompt-scan";
 import { previewScriptVideo, submitScriptVideo, readScriptVideoJob } from "@/lib/workflow/script-video-generation";
 import { signScriptVideoPreview, verifyScriptVideoPreview } from "@/lib/workflow/script-video-preview";
 import { readFullVideoScript, saveFullVideoScript } from "@/lib/workflow/full-video-script-store";
-vi.mock("@/lib/safety/video-output-moderation", () => ({ requiresVideoOutputModeration: () => true }));
-vi.mock("@/lib/safety/video-output-delivery", () => ({ reconcileVideoDelivery: vi.fn() }));
-import { reconcileVideoDelivery } from "@/lib/safety/video-output-delivery";
 import { grantCommercialPurchase } from "@/lib/billing/commercial-wallet";
 import { runCommercialTask } from "@/lib/billing/commercial-task-runner";
 const client = new PGlite();
@@ -41,7 +38,6 @@ describe("signed script-video previews and durable BYOK submissions", () => {
   });
   beforeEach(async () => {
     vi.unstubAllGlobals();
-    vi.mocked(reconcileVideoDelivery).mockReset();
     vi.stubEnv("COMMERCIAL_CONSUMPTION_ENABLED", "true");
     vi.stubEnv("KIE_AI_API_KEY", "platform-script-key");
     vi.stubEnv("BETTER_AUTH_SECRET", "isolated-script-video-secret");
@@ -136,7 +132,7 @@ describe("signed script-video previews and durable BYOK submissions", () => {
     await testDb.transaction(tx => grantCommercialPurchase(tx as unknown as Parameters<typeof grantCommercialPurchase>[0], { userId, orderId: randomUUID(), packageId: "v6_volume_1500", credits: 1500, rewrites: 150 }));
   }
   const wallet = async () => (await testDb.select().from(schema.commercialWallets))[0];
-  it.each(["success", "fail", "review"] as const)("settles a platform script %s through the commercial wallet and delivery gate", async outcome => {
+  it.each(["success", "fail"] as const)("settles a platform script %s through normal provider delivery and the commercial wallet", async outcome => {
     await fund();
     vi.mocked(getUserCredential).mockResolvedValue(null);
     const input = await fixture();
@@ -149,7 +145,6 @@ describe("signed script-video previews and durable BYOK submissions", () => {
     await submitScriptVideo(userId, input.projectId, preview.token);
     expect((await testDb.select().from(schema.commercialTasks))[0].input).toMatchObject({costEstimate:{microUsd:9450000,fixedCnyPerUsd:7,perOutputOverheadMicroCny:150000}});
     expect(await wallet()).toMatchObject({ credits: 784, heldCredits: 716 });
-    vi.mocked(reconcileVideoDelivery).mockResolvedValue(outcome === "review" ? { status: "review", stage: "reviewing_output" } as Awaited<ReturnType<typeof reconcileVideoDelivery>> : { status: "success", videoUrl: "https://example.com/approved.mp4" } as Awaited<ReturnType<typeof reconcileVideoDelivery>>);
     const transport = vi.fn().mockResolvedValueOnce(Response.json({code:200,data:{taskId:"platform-long"}})).mockResolvedValueOnce(Response.json({code:200,data:{taskId:"platform-long",state:outcome === "fail" ? "fail" : "success",resultJson:JSON.stringify({resultUrls:["https://example.com/raw.mp4"]})}}));
     vi.stubGlobal("fetch", transport);
     await runCommercialTask(job.generationId); await runCommercialTask(job.generationId);
@@ -157,15 +152,12 @@ describe("signed script-video previews and durable BYOK submissions", () => {
     expect(JSON.parse(transport.mock.calls[0][1].body)).toMatchObject({model:"bytedance/seedance-2-5",input:{duration:30,generate_audio:false,prompt:preview.snapshot.prompt}});
     const result = await readScriptVideoJob(userId, input.projectId, job.generationId);
     if(outcome === "success") {
-      expect(result).toMatchObject({status:"completed",videoUrl:"https://example.com/approved.mp4",chargedCredits:716});
+      expect(result).toMatchObject({status:"completed",videoUrl:"https://example.com/raw.mp4",chargedCredits:716});
       await readScriptVideoJob(userId, input.projectId, job.generationId);
       expect(await wallet()).toMatchObject({credits:784,heldCredits:0});
     } else if(outcome === "fail") {
       expect(result).toMatchObject({status:"failed",chargedCredits:0});
       expect(await wallet()).toMatchObject({credits:1500,heldCredits:0});
-    } else {
-      expect(result).toMatchObject({stage:"review"}); expect(result).not.toHaveProperty("videoUrl", "https://example.com/raw.mp4");
-      expect(await wallet()).toMatchObject({credits:784,heldCredits:716});
     }
     expect(transport).toHaveBeenCalledTimes(2);
     expect(createProviderVideo).not.toHaveBeenCalled();
