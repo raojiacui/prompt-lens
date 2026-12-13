@@ -853,7 +853,7 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
       {Boolean(bundle?.project.metadata?.retentionExpiredAt) && <p role="status" className="text-sm text-muted-foreground">{locale === "en" ? "This project's media and analysis prompts expired after 7 days and have been cleared. Generated videos remain in generation history, subject to provider link availability." : "此项目的素材和分析提示词已满 7 天，内容已清理。生成视频仍可在生成历史中查看，链接有效期由服务商决定。"}</p>}
 
       <div className="grid gap-4 xl:h-[calc(100vh-8rem)] xl:min-h-[680px] xl:grid-cols-[0.68fr_1.32fr]">
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm xl:flex xl:min-h-0 xl:flex-col xl:overflow-hidden">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm xl:min-h-0 xl:overflow-y-auto">
           <div
             className={cn(
               "rounded-lg border border-border bg-muted/30 p-3 transition-colors",
@@ -997,7 +997,7 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
           {progress ? <p className="mt-3 text-sm text-muted-foreground">{progress}</p> : null}
           {error ? <p role="alert" className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
 
-          <div className="mt-6 min-h-0 border-t border-border pt-4 xl:flex-1 xl:overflow-y-auto xl:pr-1">
+          <div className="mt-6 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-semibold">{ui.projects}</h2>
               {projectsLoading ? <Spinner size="sm" /> : <button type="button" onClick={() => void loadProjects({ force: true })} aria-label={locale === "en" ? "Refresh projects" : "刷新项目列表"} title={locale === "en" ? "Refresh projects" : "刷新项目列表"} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><RefreshCw size={16} /></button>}
