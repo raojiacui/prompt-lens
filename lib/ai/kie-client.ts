@@ -137,8 +137,9 @@ export async function requestKieChat(input: {
   // Preserve stored model IDs while using the documented native Gemini protocol.
   const nativeGemini = /^gemini-3-6-flash(?:-openai)?$/.test(input.modelId);
   const nativeModelId = input.modelId.replace(/-openai$/, "");
-  const responses = input.modelId === "deepseek-v4-1-flash";
-  const endpoint = responses ? "/openai/v1/responses" : nativeGemini ? `/gemini/v1/models/${nativeModelId}:streamGenerateContent` : `/${input.modelId}/v1/chat/completions`;
+  const astra = input.modelId === "gpt-6.3-astra";
+  const responses = astra || input.modelId === "deepseek-v4-1-flash";
+  const endpoint = astra ? "/codex/v1/responses" : responses ? "/openai/v1/responses" : nativeGemini ? `/gemini/v1/models/${nativeModelId}:streamGenerateContent` : `/${input.modelId}/v1/chat/completions`;
   let body: unknown;
   try { body = responses ? kieResponsesBody(input.modelId, input.messages) : nativeGemini ? nativeGeminiBody(input.messages) : { messages: input.messages }; }
   catch (error) { throw new KieRequestError(error instanceof Error ? error.message : "Invalid analysis input", undefined, "not_sent"); }

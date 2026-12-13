@@ -119,6 +119,12 @@ export const modelRegistry: ModelRegistryEntry[] = [
     costLevel: 2,
   },
   {
+    id: "analysis-gpt-6.3-astra", displayName: "GPT-6.3 Astra", family: "GPT",
+    category: "analysis", provider: "kie", providerModelId: "gpt-6.3-astra",
+    enabled: true, capabilities: ["text", "image"], billingModes: ["byok", "platform"],
+    speedLevel: 3, qualityLevel: 4, costLevel: 5,
+  },
+  {
     id: "analysis-deepseek-v4-1-flash", displayName: "DeepSeek V4.1 Flash", family: "DeepSeek",
     category: "analysis", provider: "kie", providerModelId: "deepseek-v4-1-flash",
     enabled: true, capabilities: ["text", "image"],

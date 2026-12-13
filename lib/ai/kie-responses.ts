@@ -7,7 +7,7 @@ export class KieResponsesError extends Error {
 }
 
 export function kieResponsesBody(model: string, messages: Message[]) {
-  return { model, stream: true, reasoning: { effort: "none" }, input: messages.map(message => {
+  return { model, stream: true, reasoning: { effort: model === "gpt-6.3-astra" ? "medium" : "none" }, ...(model === "gpt-6.3-astra" ? { max_output_tokens: 8192 } : {}), input: messages.map(message => {
     if (!["system", "user", "assistant"].includes(message.role)) throw new KieResponsesError("Unsupported Responses message role", "not_sent");
     const parts = typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
     if (!Array.isArray(parts)) throw new KieResponsesError("Invalid Responses message content", "not_sent");
@@ -18,7 +18,7 @@ export function kieResponsesBody(model: string, messages: Message[]) {
         if (!url.startsWith("data:image/")) {
           let parsed: URL;
           try { parsed = new URL(url); } catch { throw new KieResponsesError("Invalid analysis image URL", "not_sent"); }
-          if (parsed.protocol !== "https:" || /\.(?:mp4|mov|webm|m4a|mp3)$/i.test(parsed.pathname)) throw new KieResponsesError("DeepSeek analysis requires image frames", "not_sent");
+          if (parsed.protocol !== "https:" || /\.(?:mp4|mov|webm|m4a|mp3)$/i.test(parsed.pathname)) throw new KieResponsesError("Selected analysis model requires image frames", "not_sent");
         }
         return { type: "input_image", image_url: url };
       }

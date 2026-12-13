@@ -76,7 +76,10 @@ export async function requestInfistarChat(input: {
 }) {
   const modelId = infistarChatModel(input.modelId);
   await assertInfistarModel(input.apiKey, modelId);
-  const payload = await infistarJson("/chat/completions", input.apiKey, { model: modelId, messages: input.messages, stream: false }, input.timeoutMs ?? 180_000);
+  const payload = await infistarJson("/chat/completions", input.apiKey, { model: modelId, messages: input.messages, stream: false, ...(modelId === "gpt-6.3-astra" ? { max_tokens: 8192, reasoning_effort: "medium" } : {}) }, input.timeoutMs ?? 180_000);
+  if (modelId === "gpt-6.3-astra" && payload.choices?.[0]?.finish_reason !== "stop") {
+    throw new InfistarRequestError("Infistar Astra 未返回完整分析结果。", 200, "confirmed_failure");
+  }
   const content = payload.choices?.[0]?.message?.content;
   const text = typeof content === "string" ? content : Array.isArray(content) ? content.map(part => typeof part?.text === "string" ? part.text : "").join("") : "";
   if (!text.trim()) throw new KieEmptyResultError(200);
