@@ -92,3 +92,5 @@ Infistar 直接复用设置页此前确认的原始双语模型介绍、价格�
 备选为仅保留右上注册入口，但不符合用户点击赠送文案的预期。此次只增加该文案的点击入口，不改变弹窗关闭及预览行为。验证组件 ESLint、双语渲染、邀请参数和浏览器新标签页跳转；本地提交后仅推送 staging/v2，经 Git 集成发布测试站并核对主站部署 ID。
 
 本地验证完成：组件 ESLint、差异检查通过；真实组件隔离渲染后的 4 项 Chromium 检查通过（中英文 × 390/1440px），核对赠送文案的链接地址、键盘聚焦、新标签页及携带邀请参数的目标 URL。外站响应使用隔离拦截，未提交注册或执行收费操作。
+
+发布完成：远端 staging/v2 与测试域名 prompt-lens-v2-test.vercel.app 均对应 43b6739a0d364b49fd140f1faef776453ccfe972；测试部署 dpl_5V2tUZ95YHHiPSKVSAboj3Firown 为 READY/source=git。发布前后主站 prompt-lens.cc.cd 部署 ID 均为 dpl_7s23mSTXL2VeyJn7bW7Cu88yHCeV，未改变。点击行为证据来自上述本地隔离浏览器检查，本轮未做受邀账号的线上点击验收。此发布记录仅本地提交，避免重复触发构建。
