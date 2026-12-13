@@ -4,7 +4,7 @@ import { SCREENSHOT_MAX_BYTES, screenshotMime } from "./types";
 import { SupportError } from "./service";
 
 function key() {
-  const secret=process.env.BYOK_ENCRYPTION_KEY;
+  const secret=process.env.BYOK_ENCRYPTION_KEY || process.env.BETTER_AUTH_SECRET;
   if(!secret || secret.length<32) throw new Error("SUPPORT_SCREENSHOT_ENCRYPTION_UNAVAILABLE");
   return createHash('sha256').update('prompt-lens:support-screenshots:v1:').update(secret).digest();
 }

@@ -109,3 +109,10 @@ it('backfills pre-existing refund records and their original descriptions',async
    expect((await legacyDb.select().from(schema.commercialRefunds))[0].evidence).toEqual({contact:'old-contact'});
  }finally{await legacy.close();}
 });
+
+it('uses the existing auth encryption secret when no BYOK secret is configured',()=>{
+ vi.stubEnv('BYOK_ENCRYPTION_KEY','');vi.stubEnv('BETTER_AUTH_SECRET','production-auth-secret-with-at-least-32-characters');
+ const bytes=Buffer.from('private support screenshot'),encrypted=encryptScreenshot(bytes,'fallback-key');
+ expect(decryptScreenshot(encrypted,'fallback-key')).toEqual(bytes);
+ vi.stubEnv('BETTER_AUTH_SECRET','');expect(()=>encryptScreenshot(bytes,'missing-key')).toThrow('SUPPORT_SCREENSHOT_ENCRYPTION_UNAVAILABLE');
+});
