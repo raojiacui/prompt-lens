@@ -34,3 +34,12 @@
 - 完整构建、TypeScript、相关源码 ESLint 通过；保留既有仓库警告。隔离发布 worktree 基于远端 staging/v2 的 aa0049e，仅挑选工单两个提交为 abedfc6、99ab151，发布候选构建与 160 项资金/工单/迁移回归通过，1 项既有条件跳过。未混入同一工作区其他尚未推送提交。
 - 用无用户数据的 PNG 实测真实 R2 PutObject、GetObject、服务端解密和原文比较，通过；对象为 application/octet-stream / PLS1 密文，验证后仅删除本次临时对象。未修改已有素材、CORS、域名或存储权限。
 - 仅向隔离 Supabase mwczjgflbmzgvebfilnf / prompt-lens-v2-test 应用 support_tickets_0030，迁移前有 8 个订单、0 个退款，未生成退款或更改账户权益。正式 Supabase 未修改。
+
+## 测试站发布结果与验收边界
+
+- GitHub staging/v2 与 Git 来源部署 SHA 均为 b884c1c53c5eed06d18583629cb24dd6e41896d7；Vercel 测试项目 prj_wGvOLlXsOzpVUGZiK3spsAIxXAjI / prompt-lens-v2-test 的 dpl_2rVg65dRaT5RbYr7ckM4Mvd8vSP3 为 READY，source=git，固定测试域名 prompt-lens-v2-test.vercel.app 已指向该部署。
+- 测试站 /login、/terms 返回 200；未登录的工单列表、关联数据、管理员队列与截图读取均返回 401。迁移后 3 张表 RLS=true，anon SELECT=false、authenticated INSERT=false。Supabase 安全建议仅有 server-only 表预期的 RLS Enabled No Policy 信息项，无需给浏览器增加策略。
+- 本任务未推送主站。期间另一项工作将主站更新到 b8bf7dd（分析历史侧栏修复），确认其 Git 树不存在 app/api/support 或 lib/support。测试部署前后正式域名均为 dpl_EENEPjeUaRcMZdH3Y9j2qCc95VkK，未由本任务改变正式部署或数据库。
+- 本机直接网络访问测试域名发生连接超时，改用系统代理后正常。用受邀邮箱 raojiacui@gmail.com 的正常验证码登录路径请求验证码，接口返回 200；Gmail 连接器将一次性验证码隐藏，因此不能自动完成登录。已请求用户提供本次验证码。此处未伪造 Cookie、未更改白名单或登录提供商、未发放权益、未触发实际模型或退款。
+- 截至本记录，真实登录后的提交、截图代理读取、管理员回复与状态变更仍待完成；不将部署 READY、API 401 或存储直连验证等同于登录后的线上端到端验收。
+- 发布 worktree 已创建于 C:/Users/雨下雨停/.codex/worktrees/support-tickets/prompt-lens。Desktop attach_worktree 两次因 Transport closed 未能连接；代码与提交均正常。本节仅作本地提交保存，不为说明文字重复触发部署。
