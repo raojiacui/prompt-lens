@@ -45,7 +45,7 @@ export async function LegalDocument({ kind }: { kind: PolicyKind }) {
         <a href={`mailto:${PARTNERSHIP_EMAIL}`} className="mt-2 inline-flex min-h-11 items-center break-all text-sm underline underline-offset-4">{PARTNERSHIP_EMAIL}</a>
         <p className="text-sm leading-7 text-[var(--color-text-secondary)]">{zh ? "客服微信：" : "WeChat support: "}{SUPPORT_WECHAT}</p>
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <Link href="/billing#refund-request" className="inline-flex min-h-11 items-center underline underline-offset-4">{zh ? "订单与退款申请（需登录）" : "Orders and refund requests (sign-in required)"}</Link>
+          <Link href="/dashboard?tab=tickets" className="inline-flex min-h-11 items-center underline underline-offset-4">{zh ? "我的工单（需登录）" : "My tickets (sign-in required)"}</Link>
           <Link href="/guide#help" className="inline-flex min-h-11 items-center underline underline-offset-4">{zh ? "使用教程与帮助" : "Guide and help"}</Link>
         </div>
       </aside>

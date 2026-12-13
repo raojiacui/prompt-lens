@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { db, supportTickets, user } from "@/lib/db";
 import { supportActor, supportFailure, supportLimit } from "@/lib/support/http";
-import { SupportError, validId } from "@/lib/support/service";
+import { SupportError, validId, replyTicket } from "@/lib/support/service";
 import { requestCommercialRefund, reviewCommercialRefund, reconcileCommercialRefund } from "@/lib/payments/commercial-refunds";
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}){
   try{
@@ -19,6 +19,8 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
     if(body?.action==='query')return NextResponse.json(await reconcileCommercialRefund(actor.userId,ticket.refundId));
     if(!['approve','reject'].includes(body?.action)||body.customerContacted!==true||typeof body.note!=='string'||!body.note.trim()||body.note.length>2000||(body.action==='approve'&&body.approveConfirmed!==true))throw new SupportError('REFUND_CONFIRMATION_REQUIRED');
     const refund=await reviewCommercialRefund(actor.userId,ticket.refundId,body.action,body.note.trim());
+    // The financial decision note is part of the customer conversation, not a hidden resolution.
+    await replyTicket(actor.userId,true,ticket.id,{body:body.note.trim(),status:['succeeded','failed'].includes(refund.state)?'completed':'processing'});
     return NextResponse.json({id:refund.id,state:refund.state});
   }catch(error){
     if(error instanceof Error && ['PACKAGE_USED_OR_RESERVED','ORDER_NOT_PAID','REFUND_REQUIRES_REVIEW','REFUND_ALREADY_REVIEWED'].includes(error.message))return supportFailure('support.refund.needs_review',new SupportError(error.message,409));

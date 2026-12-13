@@ -50,6 +50,7 @@ export default function BillingTaskPage() {
   return <main className="mx-auto max-w-4xl px-4 py-8">
     <header className="flex items-center justify-between border-b border-border pb-5"><Link href="/billing" className="flex items-center gap-2"><ArrowLeft size={18} />{zh ? "余额与订单" : "Balance and orders"}</Link><button aria-label={zh ? "刷新" : "Refresh"} title={zh ? "刷新" : "Refresh"} onClick={() => setRefresh((n) => n + 1)} className="flex h-10 w-10 items-center justify-center rounded-lg border border-border"><RefreshCw size={18} /></button></header>
     <h1 className="mt-8 text-2xl font-semibold">{zh ? "创作任务" : "Creation task"}</h1><p className="mt-2 break-all text-xs text-muted-foreground">{id}</p>
+    <Link href={`/dashboard?tab=tickets&taskId=${id}`} className="mt-4 inline-block text-sm underline">{zh ? "反馈此任务的问题" : "Report an issue with this task"}</Link>
     {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
     {task && <>
       <p role="status" className="mt-6">{zh ? ({ quoted: "等待确认", queued: "排队中", running: "处理中", completed: "已完成", failed: "未完成", review: "结果待核对，额度仍在预留中" }[state || ""] || "待确认") : state}</p>
