@@ -99,10 +99,10 @@ export function PartnerDialog({ previewEveryVisit = false }: { previewEveryVisit
                     <p className="font-medium text-[#924128]"><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9b422a]">{settings("infistarGift")}</a></p>
                   </> : partner.name === "KIE" ? <>
                     <p>{t("partnerKieDescription")}</p>
-                    <p className="font-medium text-[#924128]">{t("partnerKieBenefit")}</p>
+                    <p className="font-medium text-[#924128]"><a href={partner.href} target="_blank" rel="noopener noreferrer sponsored" className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9b422a]">{t("partnerKieBenefit")}</a></p>
                   </> : <>
                     <p>{t("partnerHiapiDescription")}</p>
-                    <p className="font-medium text-[#924128]">{t("partnerHiapiBenefit")}</p>
+                    <p className="font-medium text-[#924128]"><a href={partner.href} target="_blank" rel="noopener noreferrer sponsored" className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9b422a]">{t("partnerHiapiBenefit")}</a></p>
                   </>}
                 </div>
               </article>
