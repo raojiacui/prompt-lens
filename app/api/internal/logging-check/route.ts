@@ -6,10 +6,16 @@ export const runtime = "nodejs";
 
 // Operator-only logging probe. No provider, database, wallet or task code is imported.
 export async function POST(request: NextRequest) {
-  const expected = process.env.CRON_SECRET ? `Bearer ${process.env.CRON_SECRET}` : "";
   const provided = request.headers.get("authorization") || "";
-  if (!expected || Buffer.byteLength(expected) !== Buffer.byteLength(provided)
-    || !timingSafeEqual(Buffer.from(expected), Buffer.from(provided))) {
+  const matches = (secret: string | undefined) => {
+    const expected = secret ? `Bearer ${secret}` : "";
+    return Boolean(expected) && Buffer.byteLength(expected) === Buffer.byteLength(provided)
+      && timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+  };
+  const expiry = Date.parse(process.env.LOGGING_CHECK_TOKEN_EXPIRES_AT || "");
+  const temporaryAccess = Number.isFinite(expiry) && expiry > Date.now()
+    && expiry <= Date.now() + 30 * 60_000 && matches(process.env.LOGGING_CHECK_TOKEN);
+  if (!matches(process.env.CRON_SECRET) && !temporaryAccess) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const probeId = `logging-check-${randomUUID()}`;

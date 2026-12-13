@@ -31,3 +31,16 @@ it("runs caught synthetic errors through the actual logger and redacts its fake 
   expect(text).not.toContain("synthetic-signature");
   expect(text).not.toContain("operator-fixture");
 });
+
+it("accepts only a bounded, unexpired dedicated diagnostic token", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubEnv("CRON_SECRET", "");
+  vi.stubEnv("LOGGING_CHECK_TOKEN", "temporary-fixture");
+  const request = () => new NextRequest("https://example.test/api/internal/logging-check", { method: "POST", headers: { authorization: "Bearer temporary-fixture" } });
+  for (const expiry of ["", "invalid", new Date(Date.now() - 1).toISOString(), new Date(Date.now() + 60 * 60_000).toISOString()]) {
+    vi.stubEnv("LOGGING_CHECK_TOKEN_EXPIRES_AT", expiry);
+    expect((await POST(request())).status).toBe(401);
+  }
+  vi.stubEnv("LOGGING_CHECK_TOKEN_EXPIRES_AT", new Date(Date.now() + 10 * 60_000).toISOString());
+  expect((await POST(request())).status).toBe(200);
+});
