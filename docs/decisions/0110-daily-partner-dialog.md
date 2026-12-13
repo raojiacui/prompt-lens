@@ -102,3 +102,5 @@ Infistar 直接复用设置页此前确认的原始双语模型介绍、价格�
 备选为只提供右侧注册入口，但会继续造成三家福利文案交互不一致。此次仅补齐两家福利入口，验证三家在双语及桌面、手机尺寸下的邀请目标和新标签页跳转，再经 staging/v2 Git 集成发布测试站，并核对正式站部署 ID。
 
 验证完成：组件 ESLint 与差异检查通过；12 项隔离 Chromium 检查通过（三家 × 中英文 × 390/1440px），核对真实组件渲染后的福利链接、键盘焦点、安全属性及点击后新标签页的专属邀请目标。外站响应隔离，未执行注册或收费请求。
+
+发布完成：远端 staging/v2 与测试域名 prompt-lens-v2-test.vercel.app 对应 0e290e6bc994a9b5d60158ad9bbd289c95562188，部署 dpl_7JK4LYA845Trt6vdPCfMryocxpsV 为 READY/source=git。本次仅推送 staging/v2。主站检查发现同期发生独立发布：部署从 dpl_7s23mSTXL2VeyJn7bW7Cu88yHCeV 切换为 dpl_GffHYRqthqyLY5LeZDU2qsnFzYEo，其来源为 prompt-lens-V2 的 208f6742e203bfe753593f0900956804aed5e989（Add protected runtime logging diagnostics），与本次邀请链接提交不同，不能记录为主站部署 ID 未变。本轮未进行受邀账号线上点击，交互证据来自上述本地隔离检查。此记录仅本地提交。
