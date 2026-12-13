@@ -96,7 +96,7 @@ export function PartnerDialog({ previewEveryVisit = false }: { previewEveryVisit
                     <p>{settings("infistarDesc").replace(/^\s*\|\s*/, "")}</p>
                     <p>{settings("infistarPricing")}</p>
                     <p>{settings("infistarCoding")}</p>
-                    <p className="font-medium text-[#924128]">{settings("infistarGift")}</p>
+                    <p className="font-medium text-[#924128]"><a href={INFISTAR_REGISTRATION_URL} target="_blank" rel="noopener noreferrer sponsored" className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9b422a]">{settings("infistarGift")}</a></p>
                   </> : partner.name === "KIE" ? <>
                     <p>{t("partnerKieDescription")}</p>
                     <p className="font-medium text-[#924128]">{t("partnerKieBenefit")}</p>
