@@ -19,7 +19,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) {
     await context.addCookies([{ name: "promptlens-infistar-announcement-v1", value: "closed", domain: "localhost", path: "/" }]);
     await page.goto("/"); const modal = dialog(page, locale); await expect(modal).toBeVisible();
     await expect(modal).toHaveAttribute("aria-modal", "true");
-    const links = [["Infistar", "https://www.infistar.cc/register?aff=PROMPTLENS&ref_source=link"], ["KIE", "https://kie.ai?ref=082d122f93c37c64ad05646afa7280bf"], ["HiAPI", "https://hiapi.ai/invite/0hcypnmy"]];
+    const links = [["Infistar", "https://www.infistar.cc/register?aff=PROMPTLENS&ref_source=link"], ["KIE", "https://kie.ai?ref=082d122f93c37c64ad05646afa7280bf"], ["HiAPI", "https://hiapi.ai/invite/prompt-lens"]];
     await expect(modal.getByText(locale === "zh" ? "新伙伴" : "New partner", { exact: true })).toHaveCount(0);
     const bounds = (await modal.boundingBox())!;
     expect(bounds.width).toBeLessThanOrEqual(560);
