@@ -78,7 +78,7 @@ export function SiteFooter() {
         </div>
 
         <div id="support" className="mb-8 border-t border-[var(--color-border-subtle)] pt-8 text-sm">
-          <div><h4 className="font-medium">{zh ? "如有问题，请联系客服" : "Questions? Contact customer support"}</h4><p className="mt-2 break-words text-[var(--color-text-secondary)]">{zh ? "微信添加：" : "Add us on WeChat: "}{SUPPORT_WECHAT}</p><p className="mt-2 text-[var(--color-text-secondary)]">{zh ? "退款请先提交申请表单，再与客服沟通，审核同意后办理。" : "For refunds, submit the request form and contact support. Refunds are issued only after approval."}</p><Link href="/billing#refund-request" className="mt-2 inline-block underline underline-offset-4">{zh ? "填写退款工单" : "Submit a refund ticket"}</Link></div>
+          <div><h4 className="font-medium">{zh ? "如有问题，请联系客服" : "Questions? Contact customer support"}</h4><p className="mt-2 break-words text-[var(--color-text-secondary)]">{zh ? "微信添加：" : "Add us on WeChat: "}{SUPPORT_WECHAT}</p><p className="mt-2 text-[var(--color-text-secondary)]">{zh ? "客服服务时间：每天 9:00–22:00，工单提交后将在 24 小时内处理。报错、扣费与退款问题可在我的工单中提交并查看进度。" : "Support: daily 09:00–22:00 (UTC+8). We begin handling tickets within 24 hours. Report errors, billing and refund issues in My tickets."}</p><Link href="/dashboard?tab=tickets" className="mt-2 inline-block underline underline-offset-4">{zh ? "前往我的工单" : "Go to My tickets"}</Link></div>
         </div>
         <div className="pt-8 border-t border-[var(--color-border-subtle)] flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-sm text-[var(--color-text-muted)]">{t("footer")}</p>

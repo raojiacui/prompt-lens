@@ -57,6 +57,7 @@ it('rejects foreign references and atomically rolls back attachment theft or reu
  const [order]=await db.insert(schema.paymentOrders).values({userId:other,provider:'alipay',providerOrderId:randomUUID(),packageId:'v6_trial_200',packageName:'test',credits:200,amountCents:3490,currency:'cny',status:'paid'}).returning();
  await expect(createTicket(customer,{category:'refund',body:'退款',orderId:order.id})).rejects.toMatchObject({code:'REFERENCE_NOT_FOUND'});
  const [attachment]=await db.insert(schema.supportAttachments).values({userId:other,storageKey:'support-encrypted/foreign',mime:'image/png',size:8}).returning();
+ await db.insert(schema.mediaCleanupJobs).values({storageKey:attachment.storageKey,nextAttemptAt:new Date(Date.now()+86400_000)});
  await expect(createTicket(customer,{category:'error',body:'盗取截图',attachments:[attachment.id]})).rejects.toMatchObject({code:'ATTACHMENT_UNAVAILABLE'});
  expect((await listTickets(customer,false)).total).toBe(0);
  const ticket=await createTicket(other,{category:'error',body:'自己的截图',attachments:[attachment.id]});
@@ -90,4 +91,21 @@ it('blocks cross-origin mutation and validates content before persistence',async
  expect((await createRoute(req('/api/support/tickets',{category:'invalid',body:'test'}))).status).toBe(400);
  expect((await createRoute(req('/api/support/tickets',{category:'error',body:'  '}))).status).toBe(400);
  expect((await listTickets(customer,false)).total).toBe(0);
+});
+
+it('backfills pre-existing refund records and their original descriptions',async()=>{
+ const legacy=new PGlite(),legacyDb=drizzle(legacy,{schema});
+ try{
+   await legacy.exec('CREATE ROLE anon; CREATE ROLE authenticated;');
+   const journal=JSON.parse(readFileSync('drizzle/meta/_journal.json','utf8'));
+   for(const item of journal.entries){if(item.tag==='0030_support_tickets')break;await legacy.exec(readFileSync(`drizzle/${item.tag}.sql`,'utf8').split('--> statement-breakpoint').join('\n'));}
+   const userId=randomUUID();await legacyDb.insert(schema.user).values({id:userId,email:'legacy@example.test',name:'Legacy',emailVerified:true});
+   const [order]=await legacyDb.insert(schema.paymentOrders).values({userId,provider:'alipay',providerOrderId:randomUUID(),packageId:'v6_trial_200',packageName:'体验包',credits:200,amountCents:3490,currency:'cny',status:'paid'}).returning();
+   const [refund]=await legacyDb.insert(schema.commercialRefunds).values({userId,orderId:order.id,state:'review',reason:'原有退款原因',evidence:{contact:'old-contact'}}).returning();
+   await legacy.exec(readFileSync('drizzle/0030_support_tickets.sql','utf8'));
+   const tickets=await legacyDb.select().from(schema.supportTickets),messages=await legacyDb.select().from(schema.supportMessages);
+   expect(tickets).toHaveLength(1);expect(tickets[0]).toMatchObject({id:refund.id,refundId:refund.id,orderId:order.id,status:'processing'});
+   expect(messages).toHaveLength(1);expect(messages[0].body).toBe('原有退款原因');
+   expect((await legacyDb.select().from(schema.commercialRefunds))[0].evidence).toEqual({contact:'old-contact'});
+ }finally{await legacy.close();}
 });

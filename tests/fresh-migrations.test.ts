@@ -16,8 +16,13 @@ it("migrates an empty database and protects all application tables", async () =>
     }
     expect((await client.query("SELECT 'hiapi'::api_provider AS provider")).rows).toEqual([{ provider: "hiapi" }]);
     const tables = await client.query<{ name: string; protected: boolean }>("SELECT relname AS name, relrowsecurity AS protected FROM pg_class JOIN pg_namespace ON pg_namespace.oid = relnamespace WHERE nspname = 'public' AND relkind = 'r'");
-    expect(tables.rows).toHaveLength(41);
+    expect(tables.rows).toHaveLength(44);
     expect(tables.rows.every((table) => table.protected)).toBe(true);
+    for (const name of ['support_tickets','support_messages','support_attachments']) {
+      expect(tables.rows.some(table=>table.name===name)).toBe(true);
+      expect((await client.query(`SELECT has_table_privilege('anon','public.${name}','SELECT') AS allowed`)).rows).toEqual([{allowed:false}]);
+      expect((await client.query(`SELECT has_table_privilege('authenticated','public.${name}','INSERT') AS allowed`)).rows).toEqual([{allowed:false}]);
+    }
     expect(tables.rows.some((table) => table.name === "analysis_scene_jobs")).toBe(true);
     expect(tables.rows.some((table) => table.name === "analysis_provider_slots")).toBe(true);
     expect(tables.rows.some((table) => table.name === "moderation_terms")).toBe(true);

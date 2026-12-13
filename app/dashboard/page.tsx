@@ -11,6 +11,8 @@ import { ReferenceVideoComposer } from "@/components/reference-video/ReferenceVi
 // import { CreateWithAgent } from "@/components/agent/create-with-agent";
 import { VideoWorkflowCreate } from "@/components/workflow/video-workflow-create";
 import { AdminOverviewPanel } from "@/components/admin-overview-panel";
+import { SupportTickets } from "@/components/support/support-tickets";
+import { SupportUnreadBadge } from "@/components/support/support-inbox-link";
 import { BillingAccount } from "@/components/payments/billing-account";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,9 +20,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { ChevronLeft, ChevronRight, Clock, Home, LogOut, Mic2, Scissors, Settings, Shield, Sparkles, Video, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Home, LogOut, Mic2, Scissors, Settings, Shield, Sparkles, Video, Wallet, LifeBuoy } from "lucide-react";
 
-type Tab = "home" | "analyze" | "audio" | "edit" | "video-gen" | "history" | "account" | "settings" | "admin";
+type Tab = "home" | "analyze" | "audio" | "edit" | "video-gen" | "history" | "account" | "settings" | "admin" | "tickets";
 type FeatureTab = "analyze" | "audio" | "edit" | "video-gen";
 
 export default function DashboardPage() {
@@ -35,7 +37,7 @@ export default function DashboardPage() {
   const searchParams = useSearchParams();
   const searchString = searchParams.toString();
   const currentDashboardPath = searchString ? `${pathname}?${searchString}` : pathname;
-  const validTabs: Tab[] = ["home", "analyze", "audio", "edit", "video-gen", "history", "account", "settings", "admin"];
+  const validTabs: Tab[] = ["home", "analyze", "audio", "edit", "video-gen", "history", "account", "settings", "admin", "tickets"];
   const authLoadingSteps = ["加载中", "加载中", "加载中"];
   const [authLoadingStep, setAuthLoadingStep] = useState(0);
 
@@ -84,6 +86,7 @@ export default function DashboardPage() {
         nextParams.delete("model");
       }
     }
+    if (tab !== "tickets") for (const key of ["ticketId", "orderId", "taskId", "compose", "scope"]) nextParams.delete(key);
     if (extraParams) {
       Object.entries(extraParams).forEach(([key, value]) => {
         if (value) nextParams.set(key, value);
@@ -214,6 +217,7 @@ export default function DashboardPage() {
   const systemTools = [
     { key: "account" as Tab, label: zh ? "账户" : "Account", icon: Wallet },
     { key: "history" as Tab, label: t("dashboard.tabs.history"), icon: Clock },
+    { key: "tickets" as Tab, label: zh ? "我的工单" : "My tickets", icon: LifeBuoy },
     { key: "settings" as Tab, label: t("dashboard.tabs.settings"), icon: Settings },
     ...(canAccessAdmin ? [{ key: "admin" as Tab, label: zh ? "管理后台" : "Administration", icon: Shield }] : []),
   ];
@@ -521,6 +525,8 @@ export default function DashboardPage() {
 
           {activeTab === "account" && <div className="animate-fade-in"><BillingAccount embedded /></div>}
 
+          {activeTab === "tickets" && <SupportTickets admin={canAccessAdmin && searchParams.get("scope") === "admin"} />}
+
           {/* 设置页面 */}
           {activeTab === "settings" && (
             <div className="animate-fade-in space-y-6">
@@ -573,6 +579,7 @@ function SidebarItem({
     >
       <Icon className="h-4 w-4" />
       {!collapsed && item.label}
+      {item.key === "tickets" && <SupportUnreadBadge />}
     </button>
   );
 }

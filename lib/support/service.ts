@@ -21,7 +21,8 @@ async function attach(tx: Transaction, ids: string[], authorId: string, messageI
   if (!ids.length) return;
   const rows = await tx.update(supportAttachments).set({ messageId }).where(and(inArray(supportAttachments.id, ids), eq(supportAttachments.userId, authorId), isNull(supportAttachments.messageId))).returning();
   if (rows.length !== ids.length) throw new SupportError("ATTACHMENT_UNAVAILABLE", 409);
-  await tx.update(mediaCleanupJobs).set({ nextAttemptAt: new Date(Date.now() + 180 * 86400_000) }).where(inArray(mediaCleanupJobs.storageKey, rows.map(row => row.storageKey)));
+  const retained=await tx.update(mediaCleanupJobs).set({ nextAttemptAt: new Date(Date.now() + 180 * 86400_000) }).where(and(inArray(mediaCleanupJobs.storageKey, rows.map(row => row.storageKey)),eq(mediaCleanupJobs.state,'pending'),sql`${mediaCleanupJobs.nextAttemptAt}>now()`)).returning({id:mediaCleanupJobs.id});
+  if(retained.length!==ids.length)throw new SupportError('ATTACHMENT_UNAVAILABLE',409);
 }
 
 export async function createTicket(userId: string, input: Record<string, unknown>) {
@@ -65,7 +66,10 @@ export async function ticketDetail(userId: string, admin: boolean, id: string) {
     const attachments = messages.length ? await tx.select({ id:supportAttachments.id,messageId:supportAttachments.messageId,mime:supportAttachments.mime }).from(supportAttachments).where(inArray(supportAttachments.messageId,messages.map(m=>m.id))) : [];
     const refundRecord = ticket.refundId ? await tx.query.commercialRefunds.findFirst({ where:eq(commercialRefunds.id,ticket.refundId),columns:{id:true,state:true,reason:true,evidence:true} }) : null;
     const refund = refundRecord ? { id:refundRecord.id,state:refundRecord.state,reason:refundRecord.reason,...(admin?{contact:String((refundRecord.evidence as Record<string,unknown>)?.contact || '')}:{}) } : null;
-    const order = ticket.orderId ? await tx.query.paymentOrders.findFirst({ where:eq(paymentOrders.id,ticket.orderId),columns:{id:true,packageName:true,status:true,amountCents:true,currency:true} }) : null;
+    const orderRows = ticket.orderId ? await tx.select({id:paymentOrders.id,packageName:paymentOrders.packageName,status:paymentOrders.status,currency:paymentOrders.currency,
+      amountCents:sql<number>`CASE WHEN ${paymentOrders.provider}='waffo' THEN coalesce((${paymentOrders.metadata}->>'paidTotalCents')::int,${paymentOrders.amountCents}) ELSE ${paymentOrders.amountCents} END`
+    }).from(paymentOrders).where(eq(paymentOrders.id,ticket.orderId)).limit(1) : [];
+    const order=orderRows[0] || null;
     const owner = admin ? await tx.query.user.findFirst({ where:eq(user.id,ticket.userId),columns:{email:true,name:true} }) : null;
     return { ticket:{...ticket,...owner},messages:messages.map(m=>({...m,attachments:attachments.filter(a=>a.messageId===m.id).map(a=>({id:a.id,mime:a.mime}))})),refund,order };
   });

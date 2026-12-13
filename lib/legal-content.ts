@@ -107,10 +107,10 @@ export const policyContent: Record<"zh" | "en", Record<PolicyKind, PolicyDocumen
         ] },
         { id: "unused", title: "2. 未使用套餐的退款申请", paragraphs: [
           "已付款且套餐积分、改写次数和链接导入权益均未使用、没有预留或处理中任务的订单，可以提交整单退款申请，由客服核实后决定办理。当前站内标准退款流程处理整单，不支持用户自行输入部分退款金额。",
-          "提交申请后，对应套餐权益会暂停使用，避免审核期间继续消耗。客服同意且支付渠道确认退款成功后，撤销对应权益并更新订单；申请未通过会恢复可用权益。提交申请不等于退款已经完成。",
+          "提交工单不会自动冻结权益或退款。客服核对并启动原退款审核后，对应套餐权益会暂停使用，避免审核期间继续消耗。客服同意且支付渠道确认退款成功后，撤销对应权益并更新订单；申请未通过会恢复可用权益。提交申请不等于退款已经完成。",
         ] },
         { id: "used", title: "3. 已使用、处理中或交付异常", paragraphs: [
-          "已有积分、改写或链接导入消耗，或存在处理中任务、预留额度的订单，需要联系客服逐项核查；当前自助工单入口可能提示暂不符合整单退款条件。我们会结合已交付内容、实际消耗、故障证据和适用法律处理，不承诺所有已使用订单均可全额退还。",
+          "已有积分、改写或链接导入消耗，或存在处理中任务、预留额度的订单，需要联系客服逐项核查；可以在工单中提交情况，由客服核对是否符合整单退款条件。我们会结合已交付内容、实际消耗、故障证据和适用法律处理，不承诺所有已使用订单均可全额退还。",
           "重复扣费、付款后权益未到账、持续无法使用或其他实质性交付问题，请提供订单号和说明。AI 结果可能存在差异，主观不满意不会自动触发退款；如果存在实际服务缺陷或依法可退款情形，可提交证据核查。本政策不排除法律要求的退款及其他消费者权利。",
         ] },
         { id: "tasks", title: "4. 任务失败与积分释放", paragraphs: [
@@ -118,7 +118,7 @@ export const policyContent: Record<"zh" | "en", Record<PolicyKind, PolicyDocumen
           "积分释放与原支付订单的资金退款属于不同处理：释放额度后，积分可继续使用；如需退回购买款项，仍按本政策申请。自带 API Key 的供应商费用由对应供应商处理，本站无法替其承诺退款。已提交到供应商的任务不保证能够即时撤销。",
         ] },
         { id: "request", title: "5. 如何申请与跟进", paragraphs: [
-          "登录购买时使用的账户，进入“订单与退款申请”，选择已付款订单，提交原因及联系邮箱或微信号；随后通过下方客服邮箱或微信沟通。无法登录或工单无法提交时，可以直接邮件联系我们。",
+          "登录购买时使用的账户，进入“我的工单”，选择退款问题，关联订单并填写问题描述，可提供截图；处理进度和客服回复会显示在工单中。客服服务时间为每天 9:00–22:00（北京时间），提交后将在 24 小时内处理。无法登录或工单无法提交时，可以通过下方邮箱或微信联系我们。",
           "请提供站内订单号、付款日期及金额、相关任务号和问题描述；付款截图应隐藏与问题无关的个人资料。请勿发送银行卡密码、支付密码、验证码或 API Key。我们可能要求必要的账户归属核验。",
           "申请由人工处理；处理进度受资料完整度、任务及支付渠道核查影响。我们会通过工单或你提供的联系方式反馈结果，审核与渠道入账时间分别计算，无法承诺即时到账。结果不明的退款会继续核查，避免重复发起。",
         ] },
@@ -223,7 +223,7 @@ export const policyContent: Record<"zh" | "en", Record<PolicyKind, PolicyDocumen
         ] },
         { id: "unused", title: "2. Refund requests for unused packages", paragraphs: [
           "For a paid order with no used credits, rewrites or link imports, and no reservations or processing tasks, you may request a full-order refund for customer-service review. The current standard site process handles full orders and does not allow a user-entered partial refund amount.",
-          "The package's benefits are suspended during review to prevent further use. If support approves and the payment channel confirms the refund, the benefits are revoked and the order updated. A declined request restores available benefits. Submitting a request does not mean the refund has completed.",
+          "Submitting a ticket does not automatically freeze benefits or issue a refund. Once support verifies the order and starts the refund review, the package's benefits are suspended to prevent further use. If support approves and the payment channel confirms the refund, the benefits are revoked and the order updated. A declined request restores available benefits. Submitting a request does not mean the refund has completed.",
         ] },
         { id: "used", title: "3. Used benefits, active tasks and delivery issues", paragraphs: [
           "Orders with consumed credits, rewrites or imports, active tasks or reservations need individual support review. The ticket form may report that a full-order request is not currently eligible. We consider delivered services, actual usage, fault evidence and applicable law; a full refund is not guaranteed for every used order.",
@@ -234,7 +234,7 @@ export const policyContent: Record<"zh" | "en", Record<PolicyKind, PolicyDocumen
           "Releasing credits and refunding a purchase are separate processes. Released credits remain usable; returning the original purchase price requires a refund request. Fees incurred with your own API key are handled by the corresponding provider and cannot be refunded by this site. A task already submitted to a provider may not be immediately cancellable.",
         ] },
         { id: "request", title: "5. Requesting and following up", paragraphs: [
-          "Sign in to the purchasing account, open Orders and refund requests, select a paid order and submit a reason and contact email or WeChat ID. Then contact support through the email or WeChat below. If you cannot sign in or submit the form, email us directly.",
+          "Sign in to the purchasing account, open My tickets, choose Refund, link the order and describe the issue. Screenshots are optional. Follow progress and support replies in the ticket. Support operates daily 09:00–22:00 (UTC+8), and begins handling tickets within 24 hours. If you cannot sign in or submit a ticket, contact us using the email or WeChat below.",
           "Include the site order ID, payment date and amount, relevant task IDs and an explanation. Redact unrelated personal details in payment screenshots. Do not send card passwords, payment passwords, verification codes or API keys. We may require necessary account-ownership verification.",
           "Requests are handled manually. Timing depends on complete information and task and payment-channel checks. We communicate results through the ticket or your supplied contact. Review and payment-channel posting are separate stages; immediate arrival is not guaranteed. Uncertain refunds remain under investigation to avoid duplicate submissions.",
         ] },
