@@ -104,3 +104,11 @@ Infistar 直接复用设置页此前确认的原始双语模型介绍、价格�
 验证完成：组件 ESLint 与差异检查通过；12 项隔离 Chromium 检查通过（三家 × 中英文 × 390/1440px），核对真实组件渲染后的福利链接、键盘焦点、安全属性及点击后新标签页的专属邀请目标。外站响应隔离，未执行注册或收费请求。
 
 发布完成：远端 staging/v2 与测试域名 prompt-lens-v2-test.vercel.app 对应 0e290e6bc994a9b5d60158ad9bbd289c95562188，部署 dpl_7JK4LYA845Trt6vdPCfMryocxpsV 为 READY/source=git。本次仅推送 staging/v2。主站检查发现同期发生独立发布：部署从 dpl_7s23mSTXL2VeyJn7bW7Cu88yHCeV 切换为 dpl_GffHYRqthqyLY5LeZDU2qsnFzYEo，其来源为 prompt-lens-V2 的 208f6742e203bfe753593f0900956804aed5e989（Add protected runtime logging diagnostics），与本次邀请链接提交不同，不能记录为主站部署 ID 未变。本轮未进行受邀账号线上点击，交互证据来自上述本地隔离检查。此记录仅本地提交。
+
+## 2026-12-13 HiAPI 专属邀请地址更新
+
+负责人提供新的专属邀请地址 https://hiapi.ai/invite/prompt-lens，替代此前的 /invite/0hcypnmy。统一更新 HIAPI_REGISTRATION_URL，使首页弹窗注册入口、橙色福利文字和 API Key 设置注册入口同步使用新地址；更新既有端到端检查的预期地址。历史决策中的旧地址仅作为当时记录保留，当前地址以本节为准。
+
+不采用只改弹窗的方式，避免设置页仍指向旧邀请地址。沿用新标签页与安全属性，文案和福利不变。验证共享常量、所有引用入口及组件/测试静态检查，完成本地提交后通过 staging/v2 Git 集成发布测试站，再核对测试域名 SHA 与正式站部署 ID。
+
+验证完成：共享常量与组件 ESLint、差异检查通过；中英文 × 390/1440px 的 4 组隔离 Chromium 验证通过，每组实际点击 HiAPI 注册与福利两个入口，均在新标签页打开 /invite/prompt-lens。外站响应隔离，未执行注册。既有端到端检查的目标地址已同步更新，本轮未运行完整端到端套件。

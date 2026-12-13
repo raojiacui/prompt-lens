@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { listModels } from "../../lib/ai/model-registry";
-const invite="https://hiapi.ai/invite/0hcypnmy";
+const invite="https://hiapi.ai/invite/prompt-lens";
 async function fixture(page: Page) {
  const state={ preferred: "kie", keys: [{id:"kie",provider:"kie",isActive:true,apiKey:"kie-••••1234"}], rejectSave:true, catalog:"ok", submissions:[] as Record<string,unknown>[], catalogCalls:0 };
  await page.route("**/api/**",async route=>{
