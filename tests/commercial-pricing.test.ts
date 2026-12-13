@@ -7,6 +7,18 @@ function analysis(seconds: number, count: number, model: "flash" | "pro" = "flas
 }
 
 describe("V6 commercial pricing", () => {
+  it("quotes Astra separately and settles only successful scenes cumulatively", () => {
+    const input: AnalysisPriceInput = { ...analysis(30, 3), model: "astra" };
+    expect(quoteAnalysis(input)).toMatchObject({ version: "2026-12-13-astra-v1", credits: 140, splitCredits: 5, analysisCredits: 135 });
+    expect(settleAnalysis(input, [], true)).toBe(0);
+    expect(settleAnalysis(input, ["0"], true)).toBe(50);
+    expect(retryAnalysisCredits(input, ["0"], ["0", "1"])).toBe(45);
+    expect(settleAnalysis({ ...input, payer: "byok_split" }, ["0"], true)).toBe(5);
+    expect(quoteAnalysis({ ...analysis(10, 1), model: "astra", automaticSplit: false }).credits).toBe(45);
+    expect(quoteAnalysis({ ...analysis(10, 1), model: "astra", automaticSplit: false, payer: "byok" }).credits).toBe(0);
+    expect(quoteAnalysis(analysis(10, 1)).version).toBe("2026-09-14-v6");
+  });
+
   it("keeps approved packages distinct from historical credits", () => {
     expect(COMMERCIAL_PACKAGES.map((pack) => [pack.priceCents, pack.credits, pack.rewrites])).toEqual([[3490, 200, 20], [8990, 650, 60], [19900, 1500, 150]]);
     expect(COMMERCIAL_PACKAGES.map((pack) => pack.linkImports)).toEqual([12, 30, 61]);

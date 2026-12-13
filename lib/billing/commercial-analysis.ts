@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { ANALYSIS_SAVE_STALE_TIMEOUT_MS, ANALYSIS_STALE_TIMEOUT_MS, AnalysisExecutionLost, executionCondition, lockAnalysisExecution } from "./analysis-execution";
 import { db, analysisSceneJobs, commercialLots, commercialTasks, projects, referenceVideos, projectVersions, videoScenes, sceneVersions } from "@/lib/db";
 import { isOwnedLinkedVideo, commercialMediaRequest, type MediaPreview } from "./commercial-media";
-import { quoteAnalysis, settleAnalysis, type AnalysisPriceInput, PRICING_VERSION } from "./pricing-v6";
+import { quoteAnalysis, settleAnalysis, type AnalysisPriceInput } from "./pricing-v6";
 import { getUserCredential } from "@/lib/byok/credentials";
 import type { UserProvider } from "@/lib/ai/providers";
 import { getPlatformKieApiKey } from "./platform-access";
@@ -34,8 +34,16 @@ function retainedPreparationSource(task: typeof commercialTasks.$inferSelect | u
   return source;
 }
 
+export function quotedAnalysisTier(input: { model: string; modelId?: string }): AnalysisPriceInput["model"] {
+  // Derive the Astra tier on the server; the browser cannot buy it at Flash rates.
+  if (input.modelId === "analysis-gpt-6.3-astra" || input.modelId === "gpt-6.3-astra") return "astra";
+  if (input.model === "astra") throw new Error("ANALYSIS_MODEL_PRICE_MISMATCH");
+  return input.model as AnalysisPriceInput["model"];
+}
+
 export function quotedAnalysisModel(input: { payer: string; model: string; modelId?: string }) {
   if (input.modelId && /^analysis-gemini-3-[578]-flash$/.test(input.modelId)) throw new Error("ANALYSIS_MODEL_UNAVAILABLE");
+  if (quotedAnalysisTier(input) === "astra") return "gpt-6.3-astra";
   const platformFlashModel = input.modelId === "analysis-gemini-3-6-flash" ? input.modelId : "analysis-deepseek-v4-1-flash";
   const modelId = input.payer === "platform"
     ? input.model === "flash" ? platformFlashModel : "analysis-gemini-2-5-pro"
@@ -110,14 +118,14 @@ export async function quoteCommercialAnalysis(userId: string, input: { preparati
   const project = await db.query.projects.findFirst({ where: and(eq(projects.id, source.projectId), eq(projects.userId, userId)) });
   if (!project || project.status !== "draft" || (project.metadata as Record<string, unknown>).retentionExpiredAt) throw new Error("PROJECT_NOT_READY");
   if (!Array.isArray(input.sceneIds) || new Set(input.sceneIds).size !== input.sceneIds.length || input.sceneIds.some((id) => !source.preview.scenes.some((s) => s.id === id))) throw new Error("INVALID_SCENE_SELECTION");
-  const pricing: AnalysisPriceInput = { payer: input.payer as AnalysisPriceInput["payer"], model: input.model as AnalysisPriceInput["model"], sourceDurationUs: source.preview.durationUs, automaticSplit: source.automaticSplit, paidSplitReusable: false, scenes: source.preview.scenes.filter((s) => input.sceneIds.includes(s.id)) };
+  const pricing: AnalysisPriceInput = { payer: input.payer as AnalysisPriceInput["payer"], model: quotedAnalysisTier(input), sourceDurationUs: source.preview.durationUs, automaticSplit: source.automaticSplit, paidSplitReusable: false, scenes: source.preview.scenes.filter((s) => input.sceneIds.includes(s.id)) };
   const quote = quoteAnalysis(pricing);
   const credential = pricing.payer === "platform" ? null : await getUserCredential(userId);
   const provider = credential?.provider || "kie";
   const apiKey = pricing.payer === "platform" ? getPlatformKieApiKey() : credential?.apiKey;
   if (!apiKey) throw new Error("KIE_KEY_REQUIRED");
   const modelId = quotedAnalysisModel(input);
-  const snapshot: AnalysisInput = { ...source, pricing, modelId, provider, pricingVersion: PRICING_VERSION, outputLanguage: input.outputLanguage === "zh" ? "zh" : "en", keyFingerprint: generationKeyFingerprint(apiKey), executionMode: source.automaticSplit && process.env.ANALYSIS_SCENE_PREPARATION_MODE !== "batch" ? "scene_pipeline_v1" : "scene_jobs_v1" };
+  const snapshot: AnalysisInput = { ...source, pricing, modelId, provider, pricingVersion: quote.version, outputLanguage: input.outputLanguage === "zh" ? "zh" : "en", keyFingerprint: generationKeyFingerprint(apiKey), executionMode: source.automaticSplit && process.env.ANALYSIS_SCENE_PREPARATION_MODE !== "batch" ? "scene_pipeline_v1" : "scene_jobs_v1" };
   const [task] = await db.insert(commercialTasks).values({ userId, kind: "analysis", input: snapshot, credits: quote.credits, expiresAt: new Date(Date.now() + 600000) }).returning();
   return { id: task.id, ...quote, modelId, provider, payer: pricing.payer, expiresAt: task.expiresAt };
 }

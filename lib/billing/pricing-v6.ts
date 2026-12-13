@@ -6,7 +6,9 @@ export const COMMERCIAL_PACKAGES = [
   { id: "v6_volume_1500", name: "大容量包", priceCents: 19900, credits: 1500, rewrites: 150, linkImports: 61, checkoutEnabled: false },
 ] as const;
 
-export type AnalysisModel = "flash" | "pro";
+export const ASTRA_ANALYSIS_PRICING_VERSION = "2026-12-13-astra-v1";
+export const ASTRA_ANALYSIS_SCENE_CREDITS = 40;
+export type AnalysisModel = "flash" | "pro" | "astra";
 export type BillingPayer = "platform" | "byok" | "byok_split";
 export type SceneInterval = { id: string; startUs: number; endUs: number };
 export type AnalysisPriceInput = {
@@ -34,7 +36,7 @@ export function splitCredits(durationUs: number) {
 function validateAnalysis(input: AnalysisPriceInput) {
   integer(input.sourceDurationUs, 1);
   if (!["platform", "byok", "byok_split"].includes(input.payer)) throw new Error("Invalid payer");
-  if (!["flash", "pro"].includes(input.model)) throw new Error("Invalid analysis model");
+  if (!["flash", "pro", "astra"].includes(input.model)) throw new Error("Invalid analysis model");
   if (!input.scenes.length) throw new Error("Select at least one scene");
   if (input.payer === "byok" && input.automaticSplit) throw new Error("Automatic split requires paid service");
   if (input.payer === "byok_split" && !input.automaticSplit) throw new Error("Split payer requires automatic split");
@@ -60,12 +62,12 @@ export function quoteAnalysis(input: AnalysisPriceInput) {
   validateAnalysis(input);
   const split = input.automaticSplit && !input.paidSplitReusable ? splitCredits(input.sourceDurationUs) : 0;
   const durationUs = input.scenes.reduce((total, scene) => total + scene.endUs - scene.startUs, 0);
-  const sceneFee = input.model === "flash" ? input.scenes.length : 2 * input.scenes.length;
+  const sceneFee = (input.model === "astra" ? ASTRA_ANALYSIS_SCENE_CREDITS : input.model === "flash" ? 1 : 2) * input.scenes.length;
   const durationFee = input.model === "flash"
     ? ceilRatio(2n * BigInt(durationUs), 5_000_000n)
     : ceilRatio(BigInt(durationUs), 2_000_000n);
   const analysis = input.payer === "platform" ? sceneFee + durationFee : 0;
-  return { version: PRICING_VERSION, credits: split + analysis, splitCredits: split, analysisCredits: analysis, durationUs, sceneCount: input.scenes.length };
+  return { version: input.model === "astra" ? ASTRA_ANALYSIS_PRICING_VERSION : PRICING_VERSION, credits: split + analysis, splitCredits: split, analysisCredits: analysis, durationUs, sceneCount: input.scenes.length };
 }
 
 /** Cumulative settlement prevents per-scene rounding and repeat split charges on retry. */

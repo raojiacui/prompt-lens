@@ -22,9 +22,10 @@ describe("Published credit rules", () => {
     expect(tables[5].rows.find(r => r[0] === "Seedance Fast")?.[6]).toBe("87");
     expect(tables[6].rows.find(r => r[0] === "Wan 2.7")?.[4]).toBe("-");
     expect(tables[1].rows.map(r => r[1])).toEqual(["1", "2", "5", "10"]);
-    expect(tables[2].columns).toHaveLength(2);
+    expect(tables[2].columns).toHaveLength(3);
+    expect(tables[2].columns[2]).toContain("GPT-6.3 Astra");
     expect(tables[2].columns[1]).toContain("Gemini 3.6 Flash");
-    expect(tables[2].rows.map(r => r.slice(1))).toEqual([["2"], ["3"], ["5"]]);
+    expect(tables[2].rows.map(r => r.slice(1))).toEqual([["2", "41"], ["3", "43"], ["5", "45"]]);
     expect(JSON.stringify(topics)).not.toMatch(/Gemini 2\.5 Pro|HappyHorse|Grok|Kling Omni/i);
     expect(tables[2].columns.join(" ")).not.toMatch(/总积分|total/i);
   });

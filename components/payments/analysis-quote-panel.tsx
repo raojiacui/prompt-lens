@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { X } from "lucide-react";
-import { type SceneInterval } from "@/lib/billing/pricing-v6";
+import { ASTRA_ANALYSIS_SCENE_CREDITS, type SceneInterval } from "@/lib/billing/pricing-v6";
 import { listModels } from "@/lib/ai/model-registry";
 import { isUserProvider, providerName, type UserProvider } from "@/lib/ai/providers";
 import { SceneVideoPreview } from "@/components/workflow/scene-video-preview";
@@ -24,8 +24,9 @@ export function AnalysisQuotePanel({ source, onClose, onComplete, onPartial, onL
   const zh = useLocale() === "zh";
   const automaticSplit = source.automaticSplit;
   const payer = source.payer ?? "platform";
-  const model = "flash";
   const selectedModelId = source.modelId || "analysis-deepseek-v4-1-flash";
+  const astra = selectedModelId === "analysis-gpt-6.3-astra" || selectedModelId === "gpt-6.3-astra";
+  const model = astra ? "astra" : "flash";
   const modelName = listModels("analysis").find(item => item.id === selectedModelId)?.displayName || selectedModelId;
   const [preparation, setPreparation] = useState<AnalysisPreparation | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -300,6 +301,7 @@ export function AnalysisQuotePanel({ source, onClose, onComplete, onPartial, onL
         <button disabled={busy || downloading || preparing || quoting || (!quote && (!error || (preparation !== null && !selected.length && !needsPreparation)))} onClick={() => void confirmAnalysis()} className="min-h-11 min-w-0 rounded-lg bg-foreground px-3 py-1 text-sm font-semibold leading-tight text-background disabled:opacity-50">{busy ? (zh ? "正在提交…" : "Submitting…") : preparing ? (zh ? "正在读取视频…" : "Inspecting video…") : quoting ? (zh ? "正在计算费用…" : "Calculating cost…") : quote ? (zh ? `确认分析 · ${quote.credits} 积分` : `Confirm analysis · ${quote.credits} credits`) : error ? (preparation && !needsPreparation ? (zh ? "重新获取费用" : "Refresh cost") : (zh ? "重新读取视频" : "Inspect video again")) : (zh ? "确认分析" : "Confirm analysis")}</button>
       </div>
     </>}
+    {astra && payer === "platform" && !taskId && <p className="mt-2 text-sm text-muted-foreground">{zh ? `Astra 分析：每镜头 ${ASTRA_ANALYSIS_SCENE_CREDITS} 积分 + 每 2 秒 1 积分（选中镜头总时长向上取整），拆镜费用另计。以确认前报价为准。` : `Astra analysis: ${ASTRA_ANALYSIS_SCENE_CREDITS} credits per shot + 1 credit per 2 seconds (selected duration rounded up). Splitting is separate. Review the quote before confirming.`}</p>}
     {taskId && <><AnalysisTaskProgress zh={zh} state={state} phase={taskProgress.phase} total={taskProgress.total} finished={taskProgress.finished} startedAt={taskProgress.startedAt} checkpointAt={taskProgress.checkpointAt} connection={connection} failure={failure} />
       <AnalysisTaskDetails taskId={taskId} diagnostics={diagnostics} zh={zh} lastSyncedAt={lastSyncedAt} connection={connection} />
     </>}

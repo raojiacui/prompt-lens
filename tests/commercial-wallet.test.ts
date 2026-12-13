@@ -1117,6 +1117,23 @@ describe("Commercial wallet transactions on isolated Postgres", () => {
     expect((await testDb.select().from(schema.videoGeneration))[0]).toMatchObject({ status: "completed", videoUrl: "https://example.com/result.mp4" });
   });
 
+  it("derives Astra pricing from its model, persists the immutable model and price snapshot", async () => {
+    await grant();
+    vi.stubEnv("COMMERCIAL_CONSUMPTION_ENABLED", "true");
+    vi.stubEnv("KIE_AI_API_KEY", "platform-test-key");
+    const [project] = await testDb.insert(schema.projects).values({ userId, title: "Astra quote" }).returning();
+    const intervals = [{ id: "one", startUs: 0, endUs: 5_000_000 }, { id: "two", startUs: 5_000_000, endUs: 10_000_000 }];
+    vi.mocked(commercialMediaRequest).mockResolvedValueOnce({ sourceHash: "a".repeat(64), durationUs: 10_000_000, bytes: 500, metadata: {}, scenes: intervals });
+    const prepared = await prepareCommercialAnalysis(userId, { projectId: project.id, mediaUrl: "https://example.com/source.mp4", mediaName: "Astra", automaticSplit: true });
+    // Deliberately send the cheap browser tier; the server must price the actual model.
+    const quote = await quoteCommercialAnalysis(userId, { preparationId: prepared.id, sceneIds: ["one", "two"], payer: "platform", model: "flash", modelId: "analysis-gpt-6.3-astra", outputLanguage: "zh" });
+    expect(quote).toMatchObject({ modelId: "gpt-6.3-astra", provider: "kie", credits: 87, version: "2026-12-13-astra-v1" });
+    const snapshot = await testDb.query.commercialTasks.findFirst({ where: eq(schema.commercialTasks.id, quote.id) });
+    expect(snapshot?.input).toMatchObject({ modelId: "gpt-6.3-astra", pricingVersion: "2026-12-13-astra-v1", pricing: { model: "astra" } });
+    expect(quotedAnalysisModel({ payer: "byok", model: "flash", modelId: "analysis-gpt-6.3-astra" })).toBe("gpt-6.3-astra");
+    await expect(quoteCommercialAnalysis(userId, { preparationId: prepared.id, sceneIds: ["one"], payer: "platform", model: "astra", outputLanguage: "zh" })).rejects.toThrow("ANALYSIS_MODEL_PRICE_MISMATCH");
+  });
+
   it("snapshots the real analysis model without accepting a platform tier override", () => {
     expect(quotedAnalysisModel({ payer: "platform", model: "flash", modelId: "analysis-gemini-2-5-pro" })).toBe("deepseek-v4-1-flash");
     expect(quotedAnalysisModel({ payer: "platform", model: "flash", modelId: "analysis-deepseek-v4-1-flash" })).toBe("deepseek-v4-1-flash");

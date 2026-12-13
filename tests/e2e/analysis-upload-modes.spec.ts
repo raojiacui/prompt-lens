@@ -21,7 +21,7 @@ for (const locale of ["zh", "en"]) for (const width of [1440, 390]) for (const p
     await page.goto("/dashboard?tab=analyze");
     await expect(page.locator('select option[value="auto"]')).toHaveCount(0);
     await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model")).toHaveValue("analysis-deepseek-v4-1-flash");
-    await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model").locator("option")).toHaveText(["DeepSeek V4.1 Flash", "Gemini 3.6 Flash"]);
+    await expect(page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model").locator("option")).toHaveText(["DeepSeek V4.1 Flash", "Gemini 3.6 Flash", "GPT-6.3 Astra"]);
     expect(modelRequests).toBe(0);
     await expect(page.locator("option").filter({ hasText: /Gemini 2\.5 Pro/i })).toHaveCount(0);
     await expect(page.getByText(locale === "zh" ? "选择视频或图片" : "Choose a video or image", { exact: true })).toBeVisible();
