@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {supportFixture,supportTicket} from './support-fixture';
 for(const width of [1440,390]) for(const decision of ['approve','reject']) test(`unified refund review ${decision} ${width}`,async({page,context,baseURL})=>{
  await page.setViewportSize({width,height:1000});const fixture=await supportFixture(page,context,baseURL!,'zh',true);fixture.seedRefund();
- await page.goto(`/dashboard?tab=tickets&scope=admin&ticketId=${supportTicket}`);
+ await page.goto(`/admin/support?ticketId=${supportTicket}`);
  const button=page.getByRole('button',{name:decision==='approve'?'同意并执行退款':'拒绝并恢复权益'});
  await expect(button).toBeDisabled();await page.getByLabel('审核备注（必填）').fill('核对无使用记录，可以办理');
  await expect(button).toBeDisabled();await page.getByRole('checkbox',{name:/已沟通并核对订单/}).check();
@@ -29,7 +29,7 @@ test("homepage lists support WeChat and partnership email", async ({ page, conte
 
 for(const width of [1440,390]) test(`query refund inside support ${width}`,async({page,context,baseURL})=>{
  await page.setViewportSize({width,height:1000});const fixture=await supportFixture(page,context,baseURL!,'zh',true);fixture.seedRefund('review');
- await page.goto(`/dashboard?tab=tickets&scope=admin&ticketId=${supportTicket}`);
+ await page.goto(`/admin/support?ticketId=${supportTicket}`);
  await page.getByRole('button',{name:'查询退款结果'}).click();await expect(page.getByText('退款成功',{exact:true})).toBeVisible();
  expect(fixture.state.actions).toEqual([{action:'query',note:'',customerContacted:false,approveConfirmed:false}]);
 });

@@ -35,9 +35,9 @@ export default function CommercialReviewPage() {
       const result = await response.json(); setData(result); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Error"); }
   }
-  useEffect(() => { if(window.location.hash === "#refunds"){window.location.replace("/dashboard?tab=tickets&scope=admin");return;}setData(null); void load(); }, [zh]);
+  useEffect(() => { if(window.location.hash === "#refunds"){window.location.replace("/admin/support");return;}setData(null); void load(); }, [zh]);
   return <main className="mx-auto max-w-5xl px-4 py-8">
-    <header className="flex items-center justify-between border-b border-border pb-5"><Link href="/dashboard?tab=tickets&scope=admin" className="flex items-center gap-2"><ArrowLeft size={18} />{zh ? "后台" : "Admin"}</Link><button onClick={() => void load()} title={zh ? "刷新" : "Refresh"} aria-label={zh ? "刷新" : "Refresh"} className="flex h-10 w-10 items-center justify-center rounded-lg border border-border"><RefreshCw size={18} /></button></header>
+    <header className="flex items-center justify-between border-b border-border pb-5"><Link href="/admin/support" className="flex items-center gap-2"><ArrowLeft size={18} />{zh ? "后台" : "Admin"}</Link><button onClick={() => void load()} title={zh ? "刷新" : "Refresh"} aria-label={zh ? "刷新" : "Refresh"} className="flex h-10 w-10 items-center justify-center rounded-lg border border-border"><RefreshCw size={18} /></button></header>
     <h1 className="mt-8 text-2xl font-semibold">{zh ? "异常任务资金核对" : "Task reconciliation"}</h1>
     {error && <p role="alert" className="mt-5 text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-5 text-sm">{notice}</p>}
