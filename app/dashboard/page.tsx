@@ -61,6 +61,13 @@ export default function DashboardPage() {
       ? (rawTab as Tab)
       : "home";
 
+  const legacyAdminTickets = activeTab === "tickets" && searchParams.get("scope") === "admin";
+  useEffect(() => {
+    if (!legacyAdminTickets) return;
+    const ticketId = searchParams.get("ticketId");
+    router.replace(ticketId ? `/admin/support?ticketId=${encodeURIComponent(ticketId)}` : "/admin/support");
+  }, [legacyAdminTickets, router, searchParams]);
+
   const selectTab = (tab: Tab, extraParams?: Record<string, string>) => {
     if (isDeferredDashboardFeature(tab)) return;
     if (tab !== "video-gen" || !extraParams?.sceneId) {
@@ -86,7 +93,8 @@ export default function DashboardPage() {
         nextParams.delete("model");
       }
     }
-    if (tab !== "tickets") for (const key of ["ticketId", "orderId", "taskId", "compose", "scope"]) nextParams.delete(key);
+    // Sidebar navigation always opens the customer's inbox, including for the owner.
+    for (const key of ["ticketId", "orderId", "taskId", "compose", "scope"]) nextParams.delete(key);
     if (extraParams) {
       Object.entries(extraParams).forEach(([key, value]) => {
         if (value) nextParams.set(key, value);
@@ -525,7 +533,7 @@ export default function DashboardPage() {
 
           {activeTab === "account" && <div className="animate-fade-in"><BillingAccount embedded /></div>}
 
-          {activeTab === "tickets" && <SupportTickets admin={canAccessAdmin && searchParams.get("scope") === "admin"} />}
+          {activeTab === "tickets" && (legacyAdminTickets ? <p role="status" className="text-sm text-[var(--color-text-secondary)]">{zh ? "正在打开工单管理…" : "Opening support inbox…"}</p> : <SupportTickets/>)}
 
           {/* 设置页面 */}
           {activeTab === "settings" && (

@@ -42,7 +42,7 @@ export function SupportTickets({admin=false}:{admin?:boolean}){
   useEffect(()=>{void loadList();},[loadList]);
   useEffect(()=>{void loadDetail();},[loadDetail]);
   useEffect(()=>{const focus=()=>{void loadList();if(selected)void loadDetail();};window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[loadList,loadDetail,selected]);
-  const navigate=useCallback((id?:string)=>{const next=new URLSearchParams(params.toString());for(const key of ['orderId','taskId','compose'])next.delete(key);if(id)next.set('ticketId',id);else next.delete('ticketId');router.replace(`/dashboard?${next}`,{scroll:false});},[params,router]);
+  const navigate=useCallback((id?:string)=>{const next=new URLSearchParams(params.toString());for(const key of ['orderId','taskId','compose','scope'])next.delete(key);if(id)next.set('ticketId',id);else next.delete('ticketId');if(admin)next.delete('tab');else next.set('tab','tickets');router.replace(`${admin?'/admin/support':'/dashboard'}?${next}`,{scroll:false});},[params,router,admin]);
   useEffect(()=>{
     if(admin)return;
     const requestedOrder=params.get('orderId')||'',requestedTask=params.get('taskId')||'',open=params.get('compose')==='1';

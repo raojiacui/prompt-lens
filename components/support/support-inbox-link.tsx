@@ -19,5 +19,5 @@ export function SupportUnreadBadge({admin=false}:{admin?:boolean}){
 }
 export function SupportInboxLink(){
   const zh=useLocale()==='zh';
-  return <Link href="/dashboard?tab=tickets&scope=admin" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-[var(--color-bg-base)]"><LifeBuoy className="h-4 w-4"/>{zh?'工单管理':'Support inbox'}<SupportUnreadBadge admin/></Link>;
+  return <Link href="/admin/support" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-[var(--color-bg-base)]"><LifeBuoy className="h-4 w-4"/>{zh?'工单管理':'Support inbox'}<SupportUnreadBadge admin/></Link>;
 }
