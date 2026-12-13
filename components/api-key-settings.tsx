@@ -64,7 +64,7 @@ export function ApiKeySettings() {
       const registerLabel = provider === "infistar" ? "infistarRegister" : provider === "hiapi" ? "hiapiRegister" : "kieRegister";
       const placeholder = provider === "infistar" ? "placeholderInfistar" : provider === "hiapi" ? "placeholderHiapi" : "placeholderKie";
       const notice = notices[provider];
-      return <Card key={provider} role="region" aria-label={name} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
+      const providerCard = <Card key={provider} role="region" aria-label={name} className={`overflow-hidden bg-[var(--color-bg-raised)] ${provider === "infistar" ? "border-[var(--color-accent-orange)]/35" : "border-[var(--color-border-default)]"}`}>
         <CardHeader className="gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3"><Image src={logo} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><CardTitle className="text-lg" style={{ fontFamily: "var(--font-heading)" }}>{name}</CardTitle>{provider === "infistar" && <span className="rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-800">{t("recommended")}</span>}</div>
@@ -102,8 +102,11 @@ export function ApiKeySettings() {
           {notice && <p role={notice.type === "error" ? "alert" : "status"} className={`rounded-lg px-3 py-2 text-sm ${notice.type === "error" ? "bg-[var(--color-error)]/10 text-[var(--color-error)]" : "bg-[var(--color-success)]/10 text-[var(--color-success)]"}`}>{notice.text}</p>}
         </CardContent>
       </Card>;
+      return provider === "infistar" ? <div key={provider} className="grid items-start gap-6 lg:grid-cols-2">
+        {providerCard}
+        <a href={MODEL_VERIFICATION_URL} target="_blank" rel="noopener noreferrer" className="group flex items-start justify-between gap-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-raised)] p-5 transition-colors hover:border-[var(--color-accent-orange)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><div className="flex gap-3"><Image src="/partners/mozhenzhen-logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><div><h3 className="font-medium text-[var(--color-text-primary)]">{t("verificationTitle")}</h3><p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">{t("verificationDesc")}</p></div></div><ArrowUpRight aria-hidden="true" size={18} className="shrink-0 text-[var(--color-text-muted)] group-hover:text-[var(--color-accent-orange)]" /></a>
+      </div> : providerCard;
     })}
-    <a href={MODEL_VERIFICATION_URL} target="_blank" rel="noopener noreferrer" className="group flex items-start justify-between gap-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-raised)] p-5 transition-colors hover:border-[var(--color-accent-orange)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"><div className="flex gap-3"><Image src="/partners/mozhenzhen-logo.png" alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl object-contain" /><div><h3 className="font-medium text-[var(--color-text-primary)]">{t("verificationTitle")}</h3><p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">{t("verificationDesc")}</p></div></div><ArrowUpRight aria-hidden="true" size={18} className="shrink-0 text-[var(--color-text-muted)] group-hover:text-[var(--color-accent-orange)]" /></a>
     <Card className="border-[var(--color-border-default)] bg-[var(--color-bg-raised)]"><CardHeader><CardTitle className="text-base">{t("providerDocs")}</CardTitle></CardHeader><CardContent className="space-y-5 text-sm leading-6 text-[var(--color-text-secondary)]">{["routing", "trial", "storage"].map(section => <div key={section}><h3 className="font-medium text-[var(--color-text-primary)]">{t(`${section}Title`)}</h3><p className="mt-1">{t(`${section}Desc`)}</p></div>)}</CardContent></Card>
   </div>;
 }
