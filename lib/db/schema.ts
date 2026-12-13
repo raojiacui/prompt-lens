@@ -15,6 +15,44 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+export const supportTickets = pgTable("support_tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => user.id),
+  category: varchar("category", { length: 16 }).notNull(),
+  status: varchar("status", { length: 16 }).notNull().default("pending"),
+  subject: varchar("subject", { length: 120 }).notNull(),
+  orderId: uuid("order_id").references(() => paymentOrders.id),
+  taskId: uuid("task_id").references(() => commercialTasks.id),
+  refundId: uuid("refund_id").unique().references(() => commercialRefunds.id),
+  snapshot: jsonb("snapshot").notNull().default({}),
+  customerReadAt: timestamp("customer_read_at", { withTimezone: true }).notNull().defaultNow(),
+  adminReadAt: timestamp("admin_read_at", { withTimezone: true }).notNull().default(sql`'1970-01-01'::timestamptz`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("support_ticket_user_idx").on(t.userId, t.updatedAt), index("support_ticket_queue_idx").on(t.status, t.updatedAt),
+  uniqueIndex("support_refund_order_unique").on(t.orderId).where(sql`${t.category}='refund' AND ${t.orderId} IS NOT NULL`),
+  check("support_ticket_category", sql`${t.category} IN ('error','refund','other')`),
+  check("support_ticket_status", sql`${t.status} IN ('pending','processing','completed')`)]);
+
+export const supportMessages = pgTable("support_messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ticketId: uuid("ticket_id").notNull().references(() => supportTickets.id, { onDelete: "cascade" }),
+  authorId: uuid("author_id").references(() => user.id),
+  authorRole: varchar("author_role", { length: 12 }).notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("support_message_ticket_idx").on(t.ticketId, t.createdAt), check("support_message_role", sql`${t.authorRole} IN ('customer','admin','system')`), check("support_message_length", sql`length(${t.body}) BETWEEN 1 AND 5000`)]);
+
+export const supportAttachments = pgTable("support_attachments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => user.id),
+  messageId: uuid("message_id").references(() => supportMessages.id, { onDelete: "cascade" }),
+  storageKey: text("storage_key").notNull().unique(),
+  mime: varchar("mime", { length: 24 }).notNull(),
+  size: integer("size").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("support_attachment_owner_idx").on(t.userId), check("support_attachment_size", sql`${t.size} BETWEEN 1 AND 3145728`), check("support_attachment_mime", sql`${t.mime} IN ('image/png','image/jpeg','image/webp')`)]);
+
 // V6 wallets are separate from user_credits, preserving historical purchasing power.
 export const commercialWallets = pgTable("commercial_wallets", {
   userId: uuid("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
