@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { z } from "zod";
 import { assertPromptAllowed } from "@/lib/safety/waffo-prompt-scan";
 import type { ToolDefinition } from "../types";
@@ -101,6 +102,8 @@ export const callExistingVideoGenerateApiTool: ToolDefinition = {
       logTool(ctx, "call_existing_video_generate_api", "done", { taskId: result.taskId });
       return ok(output, `Created video task ${result.taskId} via ${providerName}.`);
     } catch (error) {
+    logServerFailure("lib/agent/tools/call-existing-video-generate-api.catch_103", error);
+
       const message = error instanceof Error ? error.message : "Video generation failed";
       logTool(ctx, "call_existing_video_generate_api", "error", message);
       return ok({ created: false, reason: message }, "Video generation failed; the rest of the run continues.");

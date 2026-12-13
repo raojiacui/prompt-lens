@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { after, NextRequest, NextResponse } from "next/server";
 import { and, eq, asc, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
@@ -31,6 +32,8 @@ export async function POST(request: NextRequest, { params }: Context) {
     } else if (task.state === "queued") after(() => task.kind === "workflow_analysis" ? runAnalysisTask(task.id) : runCommercialTask(task.id));
     return NextResponse.json({ id: task.id, state: task.state, credits: task.credits });
   } catch (e) {
+    logServerFailure("app/api/commercial/tasks/[id]/route.catch_33", e, { taskId: id });
+
     const code = e instanceof Error ? e.message : "TASK_CONFIRMATION_UNKNOWN";
     return NextResponse.json({ code: /^[A-Z_]+$/.test(code) ? code : "TASK_CONFIRMATION_UNKNOWN" }, { status: code === "INSUFFICIENT_COMMERCIAL_BALANCE" ? 402 : 409 });
   }
@@ -48,16 +51,16 @@ export async function GET(request: NextRequest, { params }: Context) {
     // a connection or lock. Publish the current durable state immediately.
     after(async () => {
       try { await finalizeCheckpointedWorkflow(snapshot); }
-      catch { console.error("workflow.analysis.finalization_failed", { taskId: id }); }
+      catch (error) { logServerFailure("workflow.analysis.finalization_failed", error, { taskId: id }); }
     });
   }
   if (task.kind === "analysis" && task.state === "running" && (task.result as { sceneJobMode?: string }).sceneJobMode === "independent_v1") {
     try { await flushReadyAnalysisSceneResults(id); }
-    catch (error) { console.error("commercial.scene.delivery_failed", { taskId: id, message: error instanceof Error ? error.message : "Unknown error" }); }
+    catch (error) { logServerFailure("commercial.scene.delivery_failed", error, { taskId: id }); }
     task = (await db.query.commercialTasks.findFirst({ where: and(eq(commercialTasks.id, id), eq(commercialTasks.userId, session.user.id)) }))!;
     after(async () => {
       try { await resumeIndependentAnalysis(id); }
-      catch (error) { console.error("commercial.scene.poll_recovery_failed", { taskId: id, message: error instanceof Error ? error.message : "Unknown error" }); }
+      catch (error) { logServerFailure("commercial.scene.poll_recovery_failed", error, { taskId: id }); }
     });
   }
   if (analysisNeedsRecovery(task)) {
@@ -66,7 +69,7 @@ export async function GET(request: NextRequest, { params }: Context) {
         await recoverCommercialAnalysisTasks(id);
         await runCommercialTask(id);
       } catch (error) {
-        console.error("analysis.recovery.failed", { taskId: id, message: error instanceof Error ? error.message : "Unknown error" });
+        logServerFailure("analysis.recovery.failed", error, { taskId: id });
       }
     });
   }
@@ -76,13 +79,15 @@ export async function GET(request: NextRequest, { params }: Context) {
         await recoverAnalysisTasks();
         await runAnalysisTask(id);
       } catch (error) {
-        console.error("workflow.analysis.recovery_failed", { taskId: id, message: error instanceof Error ? error.message : "Unknown error" });
+        logServerFailure("workflow.analysis.recovery_failed", error, { taskId: id });
       }
     });
   }
   if (task.state === "queued") after(() => task!.kind === "workflow_analysis" ? runAnalysisTask(id) : runCommercialTask(id));
   if (task.kind === "generation" && ["running", "review"].includes(task.state)) {
-    try { await reconcileCommercialGeneration(task.id); } catch { /* A query failure does not fail the task. */ }
+    try { await reconcileCommercialGeneration(task.id); } catch (caughtError) {
+    logServerFailure("app/api/commercial/tasks/[id]/route.catch_85", caughtError, { taskId: id });
+ /* A query failure does not fail the task. */ }
     task = (await db.query.commercialTasks.findFirst({ where: eq(commercialTasks.id, id) }))!;
   }
   const result = task.result as Record<string, unknown>;
@@ -97,7 +102,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   let bundle: Awaited<ReturnType<typeof commercialAnalysisBundle>> | undefined;
   if (["analysis", "workflow_analysis"].includes(task.kind) && (["completed", "failed"].includes(task.state) || completedScenes > 0)) {
     try { bundle = await commercialAnalysisBundle(task); }
-    catch (error) { console.error("analysis.bundle.unavailable", { taskId: id, message: error instanceof Error ? error.message : "Unknown error" }); }
+    catch (error) { logServerFailure("analysis.bundle.unavailable", error, { taskId: id }); }
   }
   const partial = task.kind === "workflow_analysis" ? Boolean(result.partial) : success > 0 && success < (input.pricing?.scenes.length || 0);
   const phase = task.kind === "analysis" ? !result.assets ? "preparing" : completedScenes < totalScenes ? "analyzing" : "saving"

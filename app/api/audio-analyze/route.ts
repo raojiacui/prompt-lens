@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db, audioAnalysis, operationLogs } from "@/lib/db";
@@ -143,6 +144,8 @@ async function deferredPOST(request: NextRequest) {
       duration,
     });
   } catch (error) {
+    logServerFailure("app/api/audio-analyze/route.catch_145", error);
+
     const message = error instanceof Error ? error.message : "Audio analysis failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }

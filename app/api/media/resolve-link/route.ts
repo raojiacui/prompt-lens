@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -35,7 +36,9 @@ export async function POST(request: NextRequest) {
         const response = await handleImport(request, (stage) => send({ type: "stage", stage }));
         const data = await response.json();
         send(response.ok ? { type: "result", data } : { type: "error", ...data });
-      } catch {
+      } catch (caughtError) {
+    logServerFailure("app/api/media/resolve-link/route.catch_38", caughtError);
+
         send({ type: "error", error: "视频链接导入连接中断，请勿连续重复提交。" });
       } finally {
         clearInterval(heartbeat);
@@ -131,6 +134,8 @@ async function handleImport(request: NextRequest, reportStage: (stage: LinkImpor
         chargedCredits: LINK_IMPORT_CREDITS,
       };
     } catch (error) {
+    logServerFailure("app/api/media/resolve-link/route.catch_133", error);
+
       // A confirmed failure delivers no media, so return the hold. Unknown settlement failures stay held.
       await settleCommercialTask({ userId: session.user.id, taskKey, credits: 0, rewrites: 0 });
       const message = error instanceof Error ? error.message : "视频链接解析失败";

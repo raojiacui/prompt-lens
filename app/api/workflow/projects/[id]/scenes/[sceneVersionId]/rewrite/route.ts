@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getModelById } from "@/lib/ai/model-registry";
@@ -92,6 +93,8 @@ export async function POST(
     });
     return NextResponse.json({ scene, keySource: keyAccess.source });
   } catch (error) {
+    logServerFailure("app/api/workflow/projects/[id]/scenes/[sceneVersionId]/rewrite/route.catch_94", error);
+
     return NextResponse.json({ error: error instanceof Error ? error.message : "Scene rewrite failed" }, { status: 500 });
   }
 }

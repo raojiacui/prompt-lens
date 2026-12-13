@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { getUserCredential } from "@/lib/byok/credentials";
 import type { UserProvider } from "@/lib/ai/providers";
 import { requestProviderChat } from "@/lib/ai/provider-client";
@@ -74,7 +75,9 @@ type AnalysisChatJsonResult = {
 function compactJson(value: unknown) {
   try {
     return JSON.stringify(value).slice(0, 5000);
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/workflow/scene-analysis.catch_77", caughtError);
+
     return String(value).slice(0, 5000);
   }
 }
@@ -455,7 +458,9 @@ export async function buildStructuredVideoOverview(params: {
     });
     if (!raw) return fallback;
     return { narrative: readableVideoOverview(raw.json, scenes).paragraphs.join("\n\n"), metadata: { analysisModel: raw.modelId, modelMode: raw.modelMode, modelPriority: raw.modelPriority } };
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/workflow/scene-analysis.catch_458", caughtError);
+
     return fallback;
   }
 }

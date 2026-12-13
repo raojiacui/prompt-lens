@@ -3,6 +3,7 @@
  * 支持 KIE 与 Infistar 的独立模型和接口
  */
 
+import { logServerFailure } from "@/lib/server-logging";
 import { createProviderVideo, getProviderVideoStatus } from "./video-client";
 import type { UserProvider } from "./providers";
 
@@ -72,10 +73,15 @@ export class ConfiguredVideoProvider implements VideoProvider {
 
   async getStatus(taskId: string, model?: string | null): Promise<NormalizedVideoTaskStatus> {
     const status = await getProviderVideoStatus(this.name, taskId, model, this.apiKey);
+    if (status.taskId !== taskId) throw new Error("GENERATION_RESULT_TASK_MISMATCH");
     if (status.state === "success") {
+      if (!status.videoUrl) {
+        logServerFailure("video.generation.result_missing", new Error("GENERATION_SUCCESS_WITHOUT_VIDEO"), { taskId });
+      }
       return { status: status.videoUrl ? "completed" : "processing", videoUrl: status.videoUrl, raw: status.raw };
     }
     if (status.state === "fail") {
+      logServerFailure("video.generation.provider_failed", new Error(status.error || "PROVIDER_MODEL_FAILED"), { taskId });
       return { status: "failed", error: status.error || "Video generation failed", raw: status.raw };
     }
     return { status: "processing", raw: status.raw };

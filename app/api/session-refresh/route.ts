@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextResponse } from "next/server";
 import { splitSetCookieHeader } from "better-auth/cookies";
 import { auth } from "@/lib/auth";
@@ -17,7 +18,9 @@ export async function POST(request: Request) {
   let result: Awaited<ReturnType<typeof loadSession>>;
   try {
     result = await loadSession();
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/session-refresh/route.catch_20", caughtError);
+
     return NextResponse.json({ code: "SESSION_REFRESH_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
   const allowed = result?.response?.user && (!isAccessRestricted() || isAccessEmailAllowed(result.response.user.email));

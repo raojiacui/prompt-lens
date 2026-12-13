@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest } from "next/server";
 import { getAgentStorage } from "@/lib/agent/storage";
 import { requireUser, ok, fromError, fail } from "@/lib/agent/api-helpers";
@@ -24,6 +25,8 @@ export async function POST(request: NextRequest) {
 
     return ok({ run }, { status: 201 });
   } catch (error) {
+    logServerFailure("app/api/agent/runs/route.catch_26", error);
+
     return fromError(error);
   }
 }

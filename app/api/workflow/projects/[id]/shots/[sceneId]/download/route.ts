@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
@@ -15,5 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const scene = await db.query.videoScenes.findFirst({ where: and(eq(videoScenes.id, sceneId), eq(videoScenes.projectId, id)) });
   if (!scene?.clipUrl) return NextResponse.json({ code: "SHOT_NOT_FOUND" }, { status: 404 });
   try { return await streamShotDownload(scene.clipUrl, scene.sceneIndex, request.signal); }
-  catch { return NextResponse.json({ code: "SHOT_FILE_UNAVAILABLE" }, { status: 502 }); }
+  catch (caughtError) {
+    logServerFailure("app/api/workflow/projects/[id]/shots/[sceneId]/download/route.catch_18", caughtError);
+ return NextResponse.json({ code: "SHOT_FILE_UNAVAILABLE" }, { status: 502 }); }
 }

@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 /**
  * Agent Executor
  *
@@ -258,6 +259,8 @@ export async function executeRun(
       try {
         result = await tool.execute(toolInput, ctx);
       } catch (error) {
+    logServerFailure("lib/agent/executor.catch_260", error);
+
         result = {
           success: false,
           error: error instanceof Error ? error.message : "Tool execution failed",

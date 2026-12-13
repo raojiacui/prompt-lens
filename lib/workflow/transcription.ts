@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import type { UserProvider } from "@/lib/ai/providers";
 import { transcribeInfistarMedia } from "@/lib/ai/infistar-audio";
 import { resolveModelSelection, type ModelPriority, type ModelSelectionMode } from "@/lib/ai/model-registry";
@@ -55,7 +56,9 @@ async function ensureAccessibleUrl(url: string) {
   if (!key) return url;
   try {
     return await getSignedUrlFromR2(key, 7200);
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/workflow/transcription.catch_58", caughtError);
+
     return url;
   }
 }

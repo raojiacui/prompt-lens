@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getAdminUserFromHeaders } from "@/lib/auth";
@@ -20,7 +21,9 @@ export async function GET(request: NextRequest) {
   try {
     const [terms, records] = await Promise.all([listModerationTerms(), latestModerationRecords()]);
     return NextResponse.json({ terms, records }, { headers });
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/admin/moderation/route.catch_23", caughtError);
+
     return NextResponse.json({ error: "Moderation database unavailable; apply test migration first." }, { status: 503, headers });
   }
 }

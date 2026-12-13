@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -35,7 +36,9 @@ export async function GET(request: Request) {
       ) entries order by "createdAt" desc, id desc limit ${limit + 1} offset ${(page - 1) * limit}
     `);
     return NextResponse.json({ history: history.slice(0, limit), page, hasMore: history.length > limit, retentionDays: retained ? 7 : null }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/generation-history/route.catch_38", caughtError);
+
     return NextResponse.json({ error: "Unable to load generation history" }, { status: 500 });
   }
 }

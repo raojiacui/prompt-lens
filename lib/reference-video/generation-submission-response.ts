@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import type { GenerationStage } from "./generation-progress";
 
 export const generationStreamType = "application/x-ndjson";
@@ -18,7 +19,9 @@ export function generationSubmissionResponse(request: Request, execute: (report:
       try {
         const response = await execute(stage => send({ type: "stage", stage }));
         send({ type: "result", status: response.status, body: await response.json() });
-      } catch {
+      } catch (caughtError) {
+    logServerFailure("lib/reference-video/generation-submission-response.catch_21", caughtError);
+
         // No raw exception or provider details enter the progress protocol.
         send({ type: "result", status: 500, body: { code: "GENERATION_SUBMISSION_UNCONFIRMED", error: "Generation submission could not be confirmed." } });
       } finally {

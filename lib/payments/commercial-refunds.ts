@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { and, eq, sql } from "drizzle-orm";
 import { db, paymentOrders, commercialWallets, commercialLots, commercialRefunds, commercialLedger, commercialReservations } from "@/lib/db";
 import { parseCny, queryAlipayRefund, refundAlipayTrade } from "./alipay";
@@ -65,7 +66,9 @@ export async function reviewCommercialRefund(actorId: string, refundId: string, 
   if (decision === "reject") return result.refund;
   if (result.order.provider === "waffo") {
     try { await submitWaffoRefund(result.order, result.refund); }
-    catch {
+    catch (caughtError) {
+    logServerFailure("lib/payments/commercial-refunds.catch_68", caughtError);
+
       await db.update(commercialRefunds).set({ state: "review", updatedAt: new Date() }).where(and(eq(commercialRefunds.id, result.refund.id), eq(commercialRefunds.state, "processing")));
     }
     return (await db.select().from(commercialRefunds).where(eq(commercialRefunds.id, result.refund.id)))[0];
@@ -81,7 +84,9 @@ export async function reviewCommercialRefund(actorId: string, refundId: string, 
       const succeeded = matchedRefundSucceeded(result.order, result.refund.id, query);
       await finalizeAlipayRefund(result.order.id, result.refund.id, succeeded ? "succeeded" : "review", query);
     }
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/payments/commercial-refunds.catch_84", caughtError);
+
     await db.update(commercialRefunds).set({ state: "review", updatedAt: new Date() }).where(and(eq(commercialRefunds.id, result.refund.id), eq(commercialRefunds.state, "processing")));
   }
   return (await db.select().from(commercialRefunds).where(eq(commercialRefunds.id, result.refund.id)))[0];
@@ -108,7 +113,9 @@ export async function reconcileCommercialRefund(actorId: string, refundId: strin
   if (!order || !["alipay", "waffo"].includes(order.provider) || order.status !== "paid") throw new Error("REFUND_REQUIRES_REVIEW");
   if (order.provider === "waffo") {
     try { await reconcileWaffoRefund(order, refund); }
-    catch {
+    catch (caughtError) {
+    logServerFailure("lib/payments/commercial-refunds.catch_111", caughtError);
+
       await db.update(commercialRefunds).set({ state: "review", updatedAt: new Date() }).where(and(eq(commercialRefunds.id, refund.id), sql`${commercialRefunds.state} <> 'succeeded'`));
     }
     return (await db.select().from(commercialRefunds).where(eq(commercialRefunds.id, refund.id)))[0];
@@ -118,7 +125,9 @@ export async function reconcileCommercialRefund(actorId: string, refundId: strin
     const data = await queryAlipayRefund(order.providerOrderId, refund.id) as Record<string, unknown>;
     const succeeded = matchedRefundSucceeded(order, refund.id, data);
     await finalizeAlipayRefund(order.id, refund.id, succeeded ? "succeeded" : "review", data, reconciliation);
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/payments/commercial-refunds.catch_121", caughtError);
+
     // Missing, mismatched or unverified replies are uncertainty, never refund failure.
     await finalizeAlipayRefund(order.id, refund.id, "review", { queryUnconfirmed: true }, reconciliation);
   }

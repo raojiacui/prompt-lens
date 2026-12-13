@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { commercialTasks, db, mediaCleanupJobs, projectAssets, referenceVideos, sceneVersions, videoGeneration, videoScenes, workflowJobs } from "@/lib/db";
 import { deleteFromR2, getR2PublicUrl } from "@/lib/cloudflare/r2";
@@ -57,6 +58,8 @@ export async function processMediaCleanupJobs(limit = 10, onlyKeys?: string[]) {
       await db.update(mediaCleanupJobs).set({ state: "deleted", deletedAt: new Date(), lastError: null, updatedAt: new Date() }).where(eq(mediaCleanupJobs.id, job.id));
       deleted++;
     } catch (error) {
+    logServerFailure("lib/workflow/media-cleanup.catch_59", error);
+
       const attempts = job.attempts + 1;
       await db.update(mediaCleanupJobs).set({ state: "pending", attempts, lastError: error instanceof Error ? error.message.slice(0, 500) : "Storage deletion failed", nextAttemptAt: new Date(Date.now() + Math.min(24 * 3600_000, 60_000 * 2 ** Math.min(attempts, 10))), updatedAt: new Date() }).where(eq(mediaCleanupJobs.id, job.id));
     }

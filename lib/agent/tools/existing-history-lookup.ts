@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { z } from "zod";
 import type { ToolDefinition } from "../types";
 import { logTool, ok, fail, getBrief } from "./shared";
@@ -38,6 +39,8 @@ export const existingHistoryLookupTool: ToolDefinition = {
     try {
       matched = await ctx.findHistory(query, parsed.data.limit ?? 5);
     } catch (error) {
+    logServerFailure("lib/agent/tools/existing-history-lookup.catch_40", error);
+
       logTool(ctx, "existing_history_lookup", "error", error);
     }
 

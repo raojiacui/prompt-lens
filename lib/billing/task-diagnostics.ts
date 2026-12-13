@@ -3,7 +3,8 @@ export function safeDiagnosticText(value: string) {
   for (const [name, secret] of Object.entries(process.env)) {
     if (/KEY|SECRET|TOKEN|PASSWORD|DATABASE_URL/.test(name) && secret && secret.length >= 8) text = text.split(secret).join("[REDACTED]");
   }
-  return text.replace(/https?:\/\/[^\s"'<>]+|postgres(?:ql)?:\/\/[^\s"'<>]+/gi, "[URL]")
+  return text.replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)["']?\s*[:=]\s*["']?)[^\s,"'}]+/gi, "$1[REDACTED]")
+    .replace(/https?:\/\/[^\s"'<>]+|postgres(?:ql)?:\/\/[^\s"'<>]+/gi, "[URL]")
     .replace(/Bearer\s+[^\s"']+|\b(?:sk-|ed_live_)[\w-]+/gi, "[REDACTED]");
 }
 

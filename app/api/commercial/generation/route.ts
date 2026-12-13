@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { commercialConsumptionEnabled } from "@/lib/billing/commercial-analysis";
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest) {
   return generationSubmissionResponse(request, async (report) => {
   try { return NextResponse.json(await quoteCommercialGeneration(session.user.id, body, report)); }
   catch (e) {
+    logServerFailure("app/api/commercial/generation/route.catch_16", e);
+
     const raw = e instanceof Error ? e.message : "GENERATION_QUOTE_UNAVAILABLE";
     const code = /^[A-Z_]+$/.test(raw) ? raw : "GENERATION_QUOTE_UNAVAILABLE";
     const status = code === "PROMPT_SCAN_RATE_LIMITED" ? 429

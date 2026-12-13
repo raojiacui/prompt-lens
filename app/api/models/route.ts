@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { listModels, routeModel, type ModelCategory, type ModelCapability, type ModelPriority } from "@/lib/ai/model-registry";
 import { isUserProvider } from "@/lib/ai/providers";
@@ -26,7 +27,9 @@ export async function GET(request: NextRequest) {
         // Video selections are allowlisted locally. An upstream /models 502 must not
         // prevent browsing video models; POST /videos verifies actual Key permissions.
         if (category !== "video_generation") await listInfistarModels(credential.apiKey);
-      } catch { return NextResponse.json({ error: "无法获取 Infistar 模型列表，请检查 Key 或稍后重试。" }, { status: 502 }); }
+      } catch (caughtError) {
+    logServerFailure("app/api/models/route.catch_29", caughtError);
+ return NextResponse.json({ error: "无法获取 Infistar 模型列表，请检查 Key 或稍后重试。" }, { status: 502 }); }
     }
     return NextResponse.json({ models, provider }, { headers: { "Cache-Control": "private, no-store" } });
   }

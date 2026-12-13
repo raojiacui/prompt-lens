@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { createWaffoOrder, openWaffoOrder } from "@/lib/payments/waffo-orders";
@@ -29,7 +30,9 @@ export async function GET(request: NextRequest) {
   try { currency = paymentCurrency(requestedCurrency); } catch { return NextResponse.json({ code: "UNSUPPORTED_PAYMENT_CURRENCY" }, { status: 400 }); }
   try {
     return NextResponse.json({ ...config, quotes: (await waffoPrices(currency)).filter(price => packages.some(id => id === price.packageId)) }, { headers: { "Cache-Control": "no-store" } });
-  } catch { return NextResponse.json({ code: "WAFFO_EXCHANGE_RATE_UNAVAILABLE" }, { status: 503 }); }
+  } catch (caughtError) {
+    logServerFailure("app/api/payments/waffo/checkout/route.catch_32", caughtError);
+ return NextResponse.json({ code: "WAFFO_EXCHANGE_RATE_UNAVAILABLE" }, { status: 503 }); }
 }
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });

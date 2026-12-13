@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { and, eq, sql } from "drizzle-orm";
 import { db, operationLogs } from "@/lib/db";
 import { extractR2Key, getSignedUrlFromR2 } from "@/lib/cloudflare/r2";
@@ -32,7 +33,9 @@ export async function commercialMediaRequest<T>(mediaUrl: string, body: Record<s
       const payload = await response.json() as { error?: unknown; code?: unknown };
       if (typeof payload.error === "string") reason = payload.error.slice(0, 1000);
       if (["UNSUPPORTED_VIDEO_CODEC", "INVALID_VIDEO_STREAM", "SCENE_DETECTION_FAILED", "NO_USEFUL_SCENES", "MEDIA_STORAGE_CONFIG_INVALID", "INVALID_MEDIA_URL", "MEDIA_DOWNLOAD_FAILED", "MEDIA_DOWNLOAD_TIMEOUT", "MEDIA_SOURCE_FORBIDDEN", "MEDIA_SOURCE_NOT_FOUND", "MEDIA_TOO_LARGE"].includes(String(payload.code))) code = String(payload.code);
-    } catch { /* A proxy may return HTML instead of the worker's JSON response. */ }
+    } catch (caughtError) {
+    logServerFailure("lib/billing/commercial-media.catch_35", caughtError);
+ /* A proxy may return HTML instead of the worker's JSON response. */ }
     throw new Error(code, { cause: Object.assign(new Error(reason), { code: `MEDIA_HTTP_${response.status}` }) });
   }
   const payload = await response.json();

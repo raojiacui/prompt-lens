@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminUserFromHeaders } from "@/lib/auth";
 import { queryFinancialEntries } from "@/lib/admin/credit-audit";
@@ -13,7 +14,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   };
   try {
     return NextResponse.json(await queryFinancialEntries(id, kind as "orders" | "ledger", bounded("page",1,100000), bounded("limit",20,100)), { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/admin/users/[id]/credits/route.catch_16", caughtError);
+
     return NextResponse.json({ error: "Financial records unavailable" }, { status: 503 });
   }
 }

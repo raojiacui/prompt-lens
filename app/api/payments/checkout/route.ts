@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { createAlipayCreditCheckout } from "@/lib/payments/credit-checkout";
@@ -19,7 +20,9 @@ export async function POST(request: NextRequest) {
   if (typeof body.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.requestId)) return NextResponse.json({ error: "Invalid checkout request ID" }, { status: 400 });
   try {
     return NextResponse.json(await createAlipayCreditCheckout(session.user.id, body.packageId, body.requestId));
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/payments/checkout/route.catch_22", caughtError);
+
     return NextResponse.json({ error: "Unable to confirm checkout. Retry the same request.", code: "CHECKOUT_STATUS_UNKNOWN" }, { status: 502 });
   }
 }

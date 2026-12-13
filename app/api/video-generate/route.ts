@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { assertPromptAllowed, promptModerationHttpFailure } from "@/lib/safety/waffo-prompt-scan";
 import { auth } from "@/lib/auth";
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     const moderation = promptModerationHttpFailure(error);
     if (moderation) return NextResponse.json(moderation.body, { status: moderation.status });
-    console.error("[video-generate] Error:", error);
+    logServerFailure("[video-generate] Error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json(kieError.body, { status: kieError.status });
     const message = error instanceof Error ? error.message : "Video generation task creation failed";
@@ -172,7 +173,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ records });
   } catch (error) {
-    console.error("[video-generate/list] Error:", error);
+    logServerFailure("[video-generate/list] Error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db, operationLogs } from "@/lib/db";
@@ -50,6 +51,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    logServerFailure("app/api/upload/complete/route.catch_52", error);
+
     const message = error instanceof Error ? error.message : "Failed to record upload completion";
     return NextResponse.json({ error: message }, { status: 500 });
   }

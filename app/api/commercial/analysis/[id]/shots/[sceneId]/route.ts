@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
@@ -41,5 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
     return await streamShotDownload(url, index + 1, request.signal);
-  } catch { return NextResponse.json({ code: "SHOT_FILE_UNAVAILABLE" }, { status: 502 }); }
+  } catch (caughtError) {
+    logServerFailure("app/api/commercial/analysis/[id]/shots/[sceneId]/route.catch_44", caughtError);
+ return NextResponse.json({ code: "SHOT_FILE_UNAVAILABLE" }, { status: 502 }); }
 }

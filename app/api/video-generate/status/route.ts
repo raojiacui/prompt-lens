@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { isUserProvider } from "@/lib/ai/providers";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -66,7 +67,7 @@ export async function GET(request: NextRequest) {
       record: records[0],
     });
   } catch (error: unknown) {
-    console.error("[video-generate/status] Error:", error);
+    logServerFailure("[video-generate/status] Error:", error);
     const kieError = kieErrorResponse(error);
     if (kieError) return NextResponse.json({ ...kieError.body, status: "unknown" }, { status: kieError.status });
     const message = error instanceof Error ? error.message : "Video generation status query failed";

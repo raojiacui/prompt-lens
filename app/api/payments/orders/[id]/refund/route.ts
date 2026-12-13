@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requestCommercialRefund, updateCommercialRefundRequest } from "@/lib/payments/commercial-refunds";
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const refund = await requestCommercialRefund(session.user.id, id, body.reason, body.contact.trim());
     return NextResponse.json({ id: refund.id, state: refund.state }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    logServerFailure("app/api/payments/orders/[id]/refund/route.catch_16", error);
+
     const code = error instanceof Error ? error.message : "REFUND_REQUIRES_REVIEW";
     const safeCode = ["ORDER_NOT_FOUND", "ORDER_NOT_PAID", "INVALID_REFUND_REASON", "PACKAGE_USED_OR_RESERVED"].includes(code) ? code : "REFUND_REQUIRES_REVIEW";
     return NextResponse.json({ code: safeCode }, { status: safeCode === "ORDER_NOT_FOUND" ? 404 : 409 });
@@ -31,6 +34,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const refund = await updateCommercialRefundRequest(session.user.id, id, body.reason, body.contact);
     return NextResponse.json({ id: refund.id, state: refund.state }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
+    logServerFailure("app/api/payments/orders/[id]/refund/route.catch_33", error);
+
     const code = error instanceof Error ? error.message : "REFUND_REQUIRES_REVIEW";
     const safeCode = ["ORDER_NOT_FOUND", "REFUND_NOT_FOUND", "REFUND_ALREADY_REVIEWED"].includes(code) ? code : "REFUND_REQUIRES_REVIEW";
     return NextResponse.json({ code: safeCode }, { status: ["ORDER_NOT_FOUND", "REFUND_NOT_FOUND"].includes(safeCode) ? 404 : 409 });

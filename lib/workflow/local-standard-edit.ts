@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import fs from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -81,7 +82,9 @@ export async function runLocalStandardEdit(input: LocalStandardEditInput) {
   } catch (error) {
     try {
       await fs.rm(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch (caughtError) {
+    logServerFailure("lib/workflow/local-standard-edit.catch_84", caughtError);
+}
     throw error;
   }
 }

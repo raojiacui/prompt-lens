@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { z } from "zod";
 import type { ToolDefinition } from "../types";
 import { logTool, ok, fail } from "./shared";
@@ -128,6 +129,8 @@ export const callExistingAnalyzeApiTool: ToolDefinition = {
       logTool(ctx, "call_existing_analyze_api", "done");
       return ok(analysis, `Analyzed ${frames.length} frame(s) and extracted a reusable prompt.`);
     } catch (error) {
+    logServerFailure("lib/agent/tools/call-existing-analyze-api.catch_130", error);
+
       const message = error instanceof Error ? error.message : "Analysis error";
       logTool(ctx, "call_existing_analyze_api", "error", message);
       // 不因为分析失败而让整个 run 失败

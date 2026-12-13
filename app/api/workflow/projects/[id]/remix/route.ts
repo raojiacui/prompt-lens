@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getModelById } from "@/lib/ai/model-registry";
@@ -39,6 +40,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     return NextResponse.json(bundle);
   } catch (error) {
+    logServerFailure("app/api/workflow/projects/[id]/remix/route.catch_41", error);
+
     return NextResponse.json({ error: error instanceof Error ? error.message : "Remix failed" }, { status: 500 });
   }
 }

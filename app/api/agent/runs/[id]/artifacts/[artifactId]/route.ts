@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest } from "next/server";
 import { getAgentStorage } from "@/lib/agent/storage";
 import { requireUser, ok, fromError, fail } from "@/lib/agent/api-helpers";
@@ -23,6 +24,8 @@ export async function PATCH(
     if (!updated) return fail("Artifact not found", 404, "NOT_FOUND");
     return ok({ artifact: updated });
   } catch (error) {
+    logServerFailure("app/api/agent/runs/[id]/artifacts/[artifactId]/route.catch_25", error);
+
     return fromError(error);
   }
 }

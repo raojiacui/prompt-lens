@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
@@ -15,7 +16,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // The normal status poll still reconciles and verifies any completed payment.
   if (request.nextUrl.searchParams.get("snapshot") !== "1") {
     await reconcileAlipayOrder(id, session.user.id);
-    try { await reconcileWaffoOrder(id, session.user.id); } catch { /* Leave uncertain payments pending. */ }
+    try { await reconcileWaffoOrder(id, session.user.id); } catch (caughtError) {
+    logServerFailure("app/api/payments/orders/[id]/route.catch_18", caughtError);
+ /* Leave uncertain payments pending. */ }
   }
   const order = await db.query.paymentOrders.findFirst({ where: and(eq(paymentOrders.id, id), eq(paymentOrders.userId, session.user.id)) });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });

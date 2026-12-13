@@ -1,3 +1,5 @@
+import { logServerFailure } from "@/lib/server-logging";
+import { taskErrorDetails } from "./task-diagnostics";
 import { assertPromptAllowed } from "@/lib/safety/waffo-prompt-scan";
 import type { GenerationReporter } from "@/lib/reference-video/generation-submission-response";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -130,6 +132,7 @@ export async function executeCommercialGeneration(task: typeof commercialTasks.$
   if ([400, 401, 402, 403, 422, 429, 433].includes(Number(data.code))) {
     const failureCode = [401, 402, 403].includes(Number(data.code)) ? "PROVIDER_ACCOUNT_REJECTED"
       : Number(data.code) === 429 ? "PROVIDER_MODEL_UNAVAILABLE" : "PROVIDER_REQUEST_REJECTED";
+    logServerFailure("commercial.generation.submission_rejected", Object.assign(new Error(failureCode), { status: response.status, providerCode: data.code }), { taskId: task.id });
     await settleGeneration(task, "failed", undefined, failureCode); return;
   }
   if (!response.ok || data.code !== 200 || typeof data.data?.taskId !== "string") throw new Error("GENERATION_SUBMISSION_UNKNOWN");
@@ -155,6 +158,19 @@ export async function markCommercialGenerationForReview(
 }
 
 export async function reconcileCommercialGeneration(taskId: string) {
+  try { await reconcileGeneration(taskId); }
+  catch (error) {
+    logServerFailure("commercial.generation.query_failed", error, { taskId });
+    try {
+      await db.update(commercialTasks).set({ result: sql`${commercialTasks.result} || ${JSON.stringify({ lastQueryError: { at: new Date().toISOString(), diagnostic: taskErrorDetails(error) } })}::jsonb` }).where(eq(commercialTasks.id, taskId));
+    } catch (saveError) {
+      logServerFailure("commercial.generation.query_diagnostic_save_failed", saveError, { taskId });
+    }
+    throw error;
+  }
+}
+
+async function reconcileGeneration(taskId: string) {
   const orphan = await db.query.commercialTasks.findFirst({ where: and(eq(commercialTasks.id, taskId), eq(commercialTasks.kind, "generation"), eq(commercialTasks.state, "running"), isNull(commercialTasks.providerTaskId), lt(commercialTasks.updatedAt, new Date(Date.now() - 60_000))) });
   if (orphan) {
     const reviewed = await markCommercialGenerationForReview(orphan, "provider_unknown");
@@ -167,15 +183,20 @@ export async function reconcileCommercialGeneration(taskId: string) {
   if (!task?.providerTaskId) return;
   const input = task.input as GenerationSnapshot;
   const key = getPlatformKieApiKey();
-  if (!key || generationKeyFingerprint(key) !== input.keyFingerprint) return;
+  if (!key || generationKeyFingerprint(key) !== input.keyFingerprint) throw new Error(!key ? "KIE_KEY_REQUIRED" : "KIE_KEY_CHANGED");
   const status = await getKieVeoGenerationStatus(task.providerTaskId, input.payload.model, key);
-  if (status.taskId !== task.providerTaskId) return;
+  if (status.taskId !== task.providerTaskId) throw new Error("GENERATION_RESULT_TASK_MISMATCH");
   if (status.state === "success") {
-    try { if (new URL(status.videoUrl || "").protocol !== "https:") return; } catch { return; }
+    let valid = false;
+    try { valid = new URL(status.videoUrl || "").protocol === "https:"; } catch { /* Report below without exposing the URL. */ }
+    if (!valid) throw new Error("GENERATION_SUCCESS_WITHOUT_VALID_VIDEO");
   }
   if (status.state === "success" && status.videoUrl) {
     await settleGeneration(task, "completed", status.videoUrl);
-  } else if (status.state === "fail") await settleGeneration(task, "failed", undefined, "PROVIDER_MODEL_FAILED");
+  } else if (status.state === "fail") {
+    logServerFailure("commercial.generation.provider_failed", new Error(status.error || "PROVIDER_MODEL_FAILED"), { taskId });
+    await settleGeneration(task, "failed", undefined, "PROVIDER_MODEL_FAILED");
+  }
   else await db.update(commercialTasks).set({
     result: sql`${commercialTasks.result} || ${JSON.stringify({ queryAfter: Date.now() + 15_000 })}::jsonb`,
   }).where(and(eq(commercialTasks.id, task.id), eq(commercialTasks.state, "running")));

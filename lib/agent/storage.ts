@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 /**
  * Agent Run 持久化层
  *
@@ -172,12 +173,16 @@ function atomicWriteJson(file: string, data: unknown) {
   // rename 在同一文件系统上是原子操作，避免读到半截 JSON
   try {
     renameSync(tmp, file);
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("lib/agent/storage.catch_175", caughtError);
+
     // 兜底：个别挂载层 rename 受限时直接覆盖写
     writeFileSync(file, payload, "utf8");
     try {
       rmSync(tmp, { force: true });
-    } catch {
+    } catch (caughtError) {
+    logServerFailure("lib/agent/storage.catch_180", caughtError);
+
       /* ignore */
     }
   }
@@ -593,7 +598,9 @@ export class DrizzleAgentStorage implements AgentStorage {
         snippet: (r.prompt || "").slice(0, 140),
         createdAt: new Date(r.createdAt).toISOString(),
       }));
-    } catch {
+    } catch (caughtError) {
+    logServerFailure("lib/agent/storage.catch_596", caughtError);
+
       return [];
     }
   }

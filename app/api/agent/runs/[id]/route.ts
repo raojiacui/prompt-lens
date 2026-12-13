@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest } from "next/server";
 import { getAgentStorage } from "@/lib/agent/storage";
 import { requireUser, ok, fromError } from "@/lib/agent/api-helpers";
@@ -12,6 +13,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const run = await getAgentRun(storage, userId, id);
     return ok({ run });
   } catch (error) {
+    logServerFailure("app/api/agent/runs/[id]/route.catch_14", error);
+
     return fromError(error);
   }
 }
@@ -25,6 +28,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     await deleteAgentRun(storage, userId, id);
     return ok({ deleted: true });
   } catch (error) {
+    logServerFailure("app/api/agent/runs/[id]/route.catch_27", error);
+
     return fromError(error);
   }
 }

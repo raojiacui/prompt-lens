@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { z } from "zod";
 import type { ToolDefinition } from "../types";
 import { logTool, ok, fail } from "./shared";
@@ -93,6 +94,8 @@ export const analyzePromptGoalTool: ToolDefinition = {
       logTool(ctx, "analyze_prompt_goal", "done", { industry: brief.industry, platform: brief.platform });
       return ok({ structuredBrief: brief }, `Brief: ${brief.industry} for ${brief.audience} on ${brief.platform}.`);
     } catch (error) {
+    logServerFailure("lib/agent/tools/analyze-prompt-goal.catch_95", error);
+
       const message = error instanceof Error ? error.message : "Goal analysis failed";
       logTool(ctx, "analyze_prompt_goal", "error", message);
       return fail(message, "Could not analyze the goal.");

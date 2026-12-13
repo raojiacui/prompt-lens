@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db, userApiKeys } from "@/lib/db";
@@ -158,7 +159,9 @@ export async function PATCH(request: NextRequest) {
       return true;
     });
     return NextResponse.json(changed ? { success: true } : { error: "Save a valid API Key first" }, { status: changed ? 200 : 400 });
-  } catch {
+  } catch (caughtError) {
+    logServerFailure("app/api/settings/api-key/route.catch_161", caughtError);
+
     return NextResponse.json({ error: "Unable to switch API provider" }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 export type MusicRecognitionStatus = "disabled" | "recognized" | "not_found" | "error";
 
 export type BackgroundMusicRecognition = {
@@ -103,6 +104,8 @@ export async function recognizeBackgroundMusic(sourceUrl?: string): Promise<Back
     }
     return normalizeAudDResult(record, sourceUrl);
   } catch (error) {
+    logServerFailure("lib/workflow/music-recognition.catch_105", error);
+
     return {
       provider: "audd",
       status: "error",

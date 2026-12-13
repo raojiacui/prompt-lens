@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { isUserProvider } from "@/lib/ai/providers";
 import { getUserCredential } from "@/lib/byok/credentials";
 import type { UserProvider } from "@/lib/ai/providers";
@@ -319,7 +320,9 @@ async function runAnalysisTaskStep(id: string) {
     }
     if (progress.phase === "transcription") {
       try { progress.transcription = await transcribeMedia({ userId: task.userId, provider: input.provider || "kie", apiKey, mediaUrl: input.mediaUrl, timeoutMs: 180000 }); }
-      catch (error) { progress.transcriptionError = error instanceof Error ? error.message : "Transcription failed"; }
+      catch (error) {
+    logServerFailure("workflow.analysis.transcription_failed", error, { taskId: id, phase: "transcription" });
+ progress.transcriptionError = error instanceof Error ? error.message : "Transcription failed"; }
       await saveCheckpoint(task, { ...progress, phase: "music" });
       return;
     }
@@ -335,7 +338,9 @@ async function runAnalysisTaskStep(id: string) {
       console.info("workflow.analysis.model_started", { taskId: id, sceneIndex: scene.sceneIndex, provider: input.provider || "kie", modelId: input.modelId });
       try {
         blueprint = await (input.mediaType === "image" ? analyzeImageBlueprint : analyzeSceneBlueprint)({ userId: task.userId, scene, context: { sceneCount: progress.assets!.scenes.length, audio }, modelMode: "manual", modelId: input.modelId, outputLanguage: input.outputLanguage, analysisApiKey: apiKey, analysisProvider: input.provider || "kie", analysisKeySource: input.keySource, allowPlatformKeyForAnalysis: input.keySource === "platform", forceFreeTrialKie: input.mode === "trial" });
-      } catch (error) { blueprint = buildFallbackSceneBlueprint(scene, error instanceof Error ? error.message : "Analysis failed"); }
+      } catch (error) {
+    logServerFailure("workflow.analysis.blueprint_fallback", error, { taskId: id, sceneId: String(scene.sceneIndex), phase: "scenes" });
+ blueprint = buildFallbackSceneBlueprint(scene, error instanceof Error ? error.message : "Analysis failed"); }
       blueprint = attachBackgroundMusicToBlueprint(blueprint, progress.music);
       const succeeded = isUserProvider(blueprint.metadata?.analysisProvider);
       console.info("workflow.analysis.model_returned", { taskId: id, sceneIndex: scene.sceneIndex, succeeded });

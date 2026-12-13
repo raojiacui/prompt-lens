@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { deleteProjectForUser, getProjectBundle } from "@/lib/workflow/service";
@@ -21,6 +22,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     await deleteProjectForUser(id, session.user.id);
     return NextResponse.json({ success: true });
   } catch (error) {
+    logServerFailure("app/api/workflow/projects/[id]/route.catch_23", error);
+
     const message = error instanceof Error ? error.message : "Failed to delete project";
     return NextResponse.json({ error: message }, { status: 500 });
   }

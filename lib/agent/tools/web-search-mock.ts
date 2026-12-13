@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { z } from "zod";
 import type { ToolDefinition } from "../types";
 import { runMockSearch } from "../mock-data";
@@ -46,6 +47,8 @@ export const webSearchMockTool: ToolDefinition = {
       logTool(ctx, "web_search_mock", "done", { sources: result.sources.length });
       return ok(result, `Found ${result.sources.length} sources across ${result.trends.length} trend signals.`);
     } catch (error) {
+    logServerFailure("lib/agent/tools/web-search-mock.catch_48", error);
+
       const message = error instanceof Error ? error.message : "Search failed";
       logTool(ctx, "web_search_mock", "error", message);
       return fail(message, "Search failed.");

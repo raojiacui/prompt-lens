@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { after, NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { and, eq, inArray } from "drizzle-orm";
@@ -31,5 +32,7 @@ export async function POST(request: NextRequest) {
       ? await db.select().from(commercialTasks).where(and(eq(commercialTasks.userId, session.user.id), inArray(commercialTasks.id, ids)))
       : tasks;
     return NextResponse.json({ tasks: ids.map((id) => { const t = current.find((task) => task.id === id)!; return { id: t.id, state: t.state, credits: t.credits }; }) });
-  } catch (e) { const code = e instanceof Error ? e.message : "TASK_CONFIRMATION_UNKNOWN"; return NextResponse.json({ code: /^[A-Z_]+$/.test(code) ? code : "TASK_CONFIRMATION_UNKNOWN" }, { status: code === "INSUFFICIENT_COMMERCIAL_BALANCE" ? 402 : 409 }); }
+  } catch (e) {
+    logServerFailure("app/api/commercial/confirm/route.catch_34", e);
+ const code = e instanceof Error ? e.message : "TASK_CONFIRMATION_UNKNOWN"; return NextResponse.json({ code: /^[A-Z_]+$/.test(code) ? code : "TASK_CONFIRMATION_UNKNOWN" }, { status: code === "INSUFFICIENT_COMMERCIAL_BALANCE" ? 402 : 409 }); }
 }

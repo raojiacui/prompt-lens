@@ -1,3 +1,4 @@
+import { logServerFailure } from "@/lib/server-logging";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { quoteImageAnalysis } from "@/lib/workflow/analysis-tasks";
@@ -14,6 +15,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(await quoteImageAnalysis(session.user.id, body));
   }
   catch (error) {
+    logServerFailure("app/api/commercial/image-analysis/route.catch_16", error);
+
     const message = error instanceof Error ? error.message : "";
     const code = /^[A-Z_]+$/.test(message) ? message : "IMAGE_QUOTE_UNAVAILABLE";
     return NextResponse.json({ code }, { status: code === "COMMERCIAL_NOT_ENABLED" ? 503 : code === "IMAGE_QUOTE_RATE_LIMIT" ? 429 : 409 });
