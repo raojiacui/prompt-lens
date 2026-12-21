@@ -82,3 +82,10 @@ it("does not repeat an aborted task request after renewal", async () => {
   await expect(request("/api/commercial/tasks/task", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+it("retries the same provider switch after the invited session renews", async () => {
+  fetchMock.mockResolvedValueOnce(blocked()).mockResolvedValueOnce(Response.json({ refreshed: true })).mockResolvedValueOnce(Response.json({ success: true }));
+  expect((await request("/api/settings/api-key", { method: "PATCH", body: JSON.stringify({ provider: "hiapi" }) })).ok).toBe(true);
+  expect(fetchMock.mock.calls.map(call => call[0])).toEqual(["/api/settings/api-key", "/api/session-refresh", "/api/settings/api-key"]);
+  expect(fetchMock.mock.calls[2]).toEqual(fetchMock.mock.calls[0]);
+});

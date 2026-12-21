@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { fetchWithSessionRefresh } from "@/lib/auth/session-fetch";
 import { Spinner } from "@/components/ui/spinner";
 import { INFISTAR_REGISTRATION_URL, KIE_REGISTRATION_URL, HIAPI_REGISTRATION_URL, MODEL_VERIFICATION_URL, USER_PROVIDERS, providerName, type UserProvider } from "@/lib/ai/providers";
 
@@ -24,7 +25,7 @@ export function ApiKeySettings() {
   const [notices, setNotices] = useState<Partial<Record<UserProvider | "global", Notice>>>({});
   const notify = (provider: UserProvider | "global", notice: Notice) => setNotices(value => ({ ...value, [provider]: notice }));
   async function refresh() {
-    const response = await fetch("/api/settings/api-key", { cache: "no-store" });
+    const response = await fetchWithSessionRefresh("/api/settings/api-key", { cache: "no-store" });
     if (!response.ok) throw new Error(t("loadFailed"));
     const body = await response.json();
     setKeys(body.apiKeys || []); setPreferred(body.preferredProvider || null);
@@ -39,7 +40,7 @@ export function ApiKeySettings() {
     if (kind === "delete" && !window.confirm(t("deleteConfirm"))) return;
     setBusy(`${provider}:${kind}`); setNotices(value => ({ ...value, [provider]: undefined }));
     try {
-      const response = await fetch(`/api/settings/api-key${kind === "delete" ? `?id=${encodeURIComponent(id!)}` : ""}`, {
+      const response = await fetchWithSessionRefresh(`/api/settings/api-key${kind === "delete" ? `?id=${encodeURIComponent(id!)}` : ""}`, {
         method: kind === "delete" ? "DELETE" : kind === "prefer" ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         ...(kind === "delete" ? {} : { body: JSON.stringify({ provider, ...(kind === "save" ? { apiKey } : {}) }) }),

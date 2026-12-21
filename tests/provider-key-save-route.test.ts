@@ -7,8 +7,8 @@ vi.mock("@/lib/ai/hiapi-client", () => ({ listHiapiModels: mocks.models }));
 vi.mock("@/lib/ai/infistar-client", () => ({ listInfistarModels: mocks.models }));
 vi.mock("@/lib/utils/rate-limit", () => ({ checkRateLimit: mocks.limit }));
 vi.mock("@/lib/utils/encryption", () => ({ encryptApiKey: mocks.encrypt, decryptApiKey: vi.fn(), isValidEncryptedKey: vi.fn() }));
-vi.mock("@/lib/db", async () => ({ ...await import("@/lib/db/schema"), db: { transaction: mocks.transaction } }));
-import { POST } from "@/app/api/settings/api-key/route";
+vi.mock("@/lib/db", async () => ({ ...await import("@/lib/db/schema"), db: { transaction: mocks.transaction, query: { userApiKeys: { findMany: mocks.findMany } } } }));
+import { GET, POST } from "@/app/api/settings/api-key/route";
 
 const key = "fake-provider-key-long-enough";
 const request = (body: unknown, origin = "https://test.example") => new NextRequest("https://test.example/api/settings/api-key", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -105,4 +105,19 @@ it("verifies and encrypts a HiAPI key without changing the preferred provider", 
   expect(response.status).toBe(200); expect(mocks.models).toHaveBeenCalledWith(key, { refresh: true });
   expect(mocks.insert).toHaveBeenCalledWith({ userId: "owner", provider: "hiapi", apiKey: "encrypted-fixture", isActive: true });
   expect(JSON.stringify(await response.json())).not.toContain(key);
+});
+
+it("shows the same default provider as analysis when the newly saved HiAPI key is unpinned", async () => {
+  mocks.findMany.mockResolvedValue([
+    { id: "inactive", provider: "hiapi", isActive: false, isPreferred: true },
+    { id: "new", provider: "hiapi", isActive: true, isPreferred: false },
+    { id: "old", provider: "infistar", isActive: true, isPreferred: false },
+  ]);
+  const query = new NextRequest("https://test.example/api/settings/api-key");
+  expect(await (await GET(query)).json()).toMatchObject({ preferredProvider: "infistar" });
+  mocks.findMany.mockResolvedValue([
+    { id: "new", provider: "hiapi", isActive: true, isPreferred: true },
+    { id: "old", provider: "infistar", isActive: true, isPreferred: false },
+  ]);
+  expect(await (await GET(query)).json()).toMatchObject({ preferredProvider: "hiapi" });
 });
