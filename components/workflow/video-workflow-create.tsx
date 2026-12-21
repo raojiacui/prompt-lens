@@ -363,10 +363,12 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
     window.addEventListener("focus", refresh);
     window.addEventListener("credits-updated", refresh);
+    window.addEventListener("promptlens:provider-change", refresh);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("credits-updated", refresh);
+      window.removeEventListener("promptlens:provider-change", refresh);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

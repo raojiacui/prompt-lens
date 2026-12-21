@@ -7,6 +7,7 @@ import { encryptApiKey, decryptApiKey, isValidEncryptedKey } from "@/lib/utils/e
 import { isUserProvider, USER_PROVIDERS } from "@/lib/ai/providers";
 import { listInfistarModels } from "@/lib/ai/infistar-client";
 import { listHiapiModels } from "@/lib/ai/hiapi-client";
+import { selectPreferredApiKey } from "@/lib/byok/credentials";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 
 export async function GET(request: NextRequest) {
@@ -50,8 +51,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const preferredProvider = apiKeys.find(key => key.isActive && key.isPreferred)?.provider
-      || (apiKeys.some(key => key.isActive && key.provider === "kie") ? "kie" : apiKeys.find(key => key.isActive)?.provider) || null;
+    const preferredProvider = selectPreferredApiKey(apiKeys.filter(key => key.isActive))?.provider ?? null;
     return NextResponse.json({ apiKeys: sanitizedKeys, preferredProvider }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("API key get error:", error);
