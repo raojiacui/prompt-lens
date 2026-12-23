@@ -383,7 +383,9 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
     if (paidImage && !(analysisModelValue in IMAGE_ANALYSIS_PRICES)) setAnalysisModelValue("analysis-deepseek-v4-1-flash");
   }, [paidImage, analysisModelValue]);
   const hiapiAnalysis = analysisPayer === "byok" && creditStatus?.byokProvider === "hiapi";
-  const analysisCatalog = useProviderModels(hiapiAnalysis ? "hiapi" : "kie", "analysis", locale);
+  // Start the permission check while the user is still on platform credits.
+  const prefetchHiapiAnalysis = showAnalysisPayer && creditStatus?.byokProvider === "hiapi" && creditStatus.hasUserApiKey;
+  const analysisCatalog = useProviderModels(hiapiAnalysis || prefetchHiapiAnalysis ? "hiapi" : "kie", "analysis", locale);
   const visibleAnalysisModels = hiapiAnalysis ? analysisCatalog.models || [] : paidImage ? analysisModels.filter(model => model.id in IMAGE_ANALYSIS_PRICES) : analysisModels;
   const analysisModelsUnavailable = hiapiAnalysis && (analysisCatalog.loading || Boolean(analysisCatalog.error) || !analysisCatalog.models?.length);
   useEffect(() => {
@@ -990,6 +992,9 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
               label={ui.analysisModel}
               value={usesFreeTrialModel ? FREE_TRIAL_ANALYSIS_MODEL_ID : analysisModelValue}
               models={visibleAnalysisModels}
+              emptyLabel={analysisCatalog.loading
+                ? (locale === "zh" ? "正在加载可用模型…" : "Loading available models…")
+                : (locale === "zh" ? "暂无可用模型" : "No models available")}
               onChange={setAnalysisModelValue}
               disabled={analysisModelsUnavailable || usesFreeTrialModel || loading || analysisQuoteLocked || Boolean(commercialSource) || Boolean(analysisTaskId)}
             />
@@ -1301,12 +1306,14 @@ function ModelSelector({
   label,
   value,
   models,
+  emptyLabel,
   onChange,
   disabled = false,
 }: {
   label: string;
   value: string;
   models: ModelOption[];
+  emptyLabel: string;
   onChange: (modelId: string) => void;
   disabled?: boolean;
 }) {
@@ -1315,11 +1322,12 @@ function ModelSelector({
     <label className="grid gap-2 text-sm font-medium">
       {label}
       <select
-        value={value}
+        value={models.length ? value : ""}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-ring"
       >
+        {!models.length && <option value="">{emptyLabel}</option>}
         {models.map((model) => (
           <option key={model.id} value={model.id}>
             {model.displayName}{model.experimental ? ` · ${ui.experimental}` : ""}
