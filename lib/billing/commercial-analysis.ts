@@ -12,6 +12,7 @@ import type { FfmpegBreakdownResult } from "@/lib/ffmpeg-worker/client";
 import { getProjectBundle } from "@/lib/workflow/service";
 import { buildFallbackSceneBlueprint, type SceneBlueprintDraft } from "@/lib/workflow/scene-analysis";
 import { refreshCommercialWallet, settleCommercialTaskInTransaction } from "./commercial-wallet";
+import { assertHiapiAnalysisModel } from "@/lib/ai/hiapi-analysis-models";
 import { resolveModelSelection } from "@/lib/ai/model-registry";
 import { taskErrorDetails } from "./task-diagnostics";
 import { dispatchQueuedAnalysis } from "@/lib/workflow/analysis-dispatch";
@@ -117,6 +118,7 @@ export async function quoteCommercialAnalysis(userId: string, input: { preparati
   const apiKey = pricing.payer === "platform" ? getPlatformKieApiKey() : credential?.apiKey;
   if (!apiKey) throw new Error("KIE_KEY_REQUIRED");
   const modelId = quotedAnalysisModel(input);
+  assertHiapiAnalysisModel(provider, modelId);
   const snapshot: AnalysisInput = { ...source, pricing, modelId, provider, pricingVersion: PRICING_VERSION, outputLanguage: input.outputLanguage === "zh" ? "zh" : "en", keyFingerprint: generationKeyFingerprint(apiKey), executionMode: source.automaticSplit && process.env.ANALYSIS_SCENE_PREPARATION_MODE !== "batch" ? "scene_pipeline_v1" : "scene_jobs_v1" };
   const [task] = await db.insert(commercialTasks).values({ userId, kind: "analysis", input: snapshot, credits: quote.credits, expiresAt: new Date(Date.now() + 600000) }).returning();
   return { id: task.id, ...quote, modelId, provider, payer: pricing.payer, expiresAt: task.expiresAt };

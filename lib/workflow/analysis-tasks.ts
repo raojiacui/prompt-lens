@@ -14,6 +14,7 @@ import { reserveTrialAnalysis, releaseTrialAnalysis } from "@/lib/usage/trial-qu
 import { resolveModelSelection } from "@/lib/ai/model-registry";
 import type { FfmpegBreakdownResult } from "@/lib/ffmpeg-worker/client";
 import { analyzeImageBlueprint, analyzeSceneBlueprint, buildFallbackSceneBlueprint, type SceneBlueprintDraft } from "./scene-analysis";
+import { assertHiapiAnalysisModel } from "@/lib/ai/hiapi-analysis-models";
 import { parseWorkflowModelSelection } from "./model-selection";
 import { buildSceneAudioContexts, transcribeMedia, type TranscriptionResult } from "./transcription";
 import { recognizeBackgroundMusic, type BackgroundMusicRecognition } from "./music-recognition";
@@ -120,6 +121,7 @@ export async function enqueueAnalysis(userId: string, projectId: string, body: R
   if (!access.apiKey) throw new Error("KIE API Key is not configured");
   const selection = parseWorkflowModelSelection(body);
   const modelId = entitlement.mode === "trial" && !explicitOwnKey ? FREE_TRIAL_ANALYSIS_MODEL : resolveModelSelection("analysis", { mode: selection.modelMode, modelId: selection.modelId, priority: selection.modelPriority }).model.providerModelId;
+  assertHiapiAnalysisModel(access.provider, modelId);
   const id = randomUUID();
   let reservation: string | null = null;
   try {

@@ -17,7 +17,7 @@ async function fixture(page: Page) {
   else if(path==="/api/models") {
    state.catalogCalls++;
    if(state.catalog==="error") return route.fulfill({status:502,json:{code:"HIAPI_UPSTREAM_ERROR"}});
-   body={provider:"hiapi",models:state.catalog==="empty"?[]:url.searchParams.get("category")==="analysis"?[{...listModels("analysis").find(m=>m.id==="analysis-gemini-3-6-flash")!,provider:"hiapi",providerModelId:"gemini-3.8-flash",displayName:"Gemini 3.8 Flash"}]:listModels("video_generation","hiapi")};
+   body={provider:"hiapi",models:state.catalog==="empty"?[]:url.searchParams.get("category")==="analysis"?[{...listModels("analysis").find(m=>m.id==="analysis-deepseek-v4-1-flash")!,provider:"hiapi",providerModelId:"deepseek-v4.1-flash",displayName:"DeepSeek V4.1 Flash"}]:listModels("video_generation","hiapi")};
   } else if(path==="/api/generation-jobs"&&request.method()==="POST") {
    state.submissions.push(request.postDataJSON());return route.fulfill({status:504,json:{code:"HIAPI_TIMEOUT",outcome:"unknown",error:"Provider request timed out"}});
   }
@@ -50,11 +50,11 @@ for(const locale of ["zh","en"]) for(const width of [1440,390]) {
   await expect(page.getByText(locale==="zh"?/任务是否创建尚未确认/:/Check generation history or the provider before resubmitting/)).toBeVisible();
   await page.reload();await expect(page.getByText(locale==="zh"?/任务是否创建尚未确认/:/Check generation history or the provider before resubmitting/)).toBeVisible();expect(state.submissions).toHaveLength(1);
  });
- test(`HiAPI analysis uses actual Gemini version ${locale} ${width}`,async({page,context,baseURL})=>{
+ test(`HiAPI analysis lists shared models ${locale} ${width}`,async({page,context,baseURL})=>{
   await page.setViewportSize({width,height:1000});await context.addCookies([{name:"NEXT_LOCALE",value:locale,domain:new URL(baseURL!).hostname,path:"/"}]);
   const state=await fixture(page);state.preferred="hiapi";await page.goto("/dashboard?tab=analyze");await page.getByLabel(locale==="zh"?"费用来源":"Payment source").first().selectOption("byok");
-  const model=page.getByLabel(locale==="zh"?"分析模型":"Analysis model");await expect(model.locator("option")).toHaveText(["Gemini 3.8 Flash"]);
-  await expect(model).toHaveValue("analysis-gemini-3-6-flash");
+  const model=page.getByLabel(locale==="zh"?"分析模型":"Analysis model");await expect(model.locator("option")).toHaveText(["DeepSeek V4.1 Flash"]);
+  await expect(model).toHaveValue("analysis-deepseek-v4-1-flash");
   await page.getByLabel(locale==="zh"?"费用来源":"Payment source").first().selectOption("platform");await expect(model.locator('option[value="analysis-deepseek-v4-1-flash"]')).toHaveCount(1);
  });
 }

@@ -369,7 +369,7 @@
     "hiapiDesc": "使用自己的 HiAPI Key 进行多模态分析、提示词改写和视频生成。可用模型以你的 Key 权限为准，调用费用由 HiAPI 账户承担。",
     "hiapiGift": "新用户注册自动获赠 200 HiAPI 积分，无需兑换码；福利由 HiAPI 发放，不抵扣本站积分。",
     "kieGift": "新用户登录并创建 API Key 后可领取 80 KIE 试用积分，用于 KIE Playground 体验。",
-    "hiapiAvailability": "当前接入 DeepSeek、Gemini 及 Seedance、Kling、Veo、Wan 等已适配模型。图片生成仍待输出审核接通。",
+    "hiapiAvailability": "分析支持 DeepSeek V4.1 Flash，视频生成支持已适配的 Seedance、Kling、Veo、Wan 等模型。图片生成仍待输出审核接通。",
     "hiapiRegister": "专属注册 · 领取 200 HiAPI 新用户积分",
     "placeholderHiapi": "输入 HiAPI API Key",
     "kieLink": "Kie.ai",

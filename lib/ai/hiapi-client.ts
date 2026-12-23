@@ -7,8 +7,8 @@ export function hiapiBaseUrl() {
 
 /**
  * Analysis model IDs in the shared registry are KIE-style IDs. Map them to the
- * HiAPI chat model that serves the same family. HiAPI has no Gemini 3.6 Flash,
- * so Gemini analysis runs on Gemini 3.8 Flash (also vision-capable).
+ * HiAPI chat model. The Gemini alias is retained for previously saved analysis
+ * tasks. New HiAPI analysis rejects this selection before creating a task.
  */
 const HIAPI_CHAT_MODELS: Record<string, string> = {
   "deepseek-v4-1-flash": "deepseek-v4.1-flash",

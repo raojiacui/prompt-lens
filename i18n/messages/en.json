@@ -370,7 +370,7 @@
     "hiapiDesc": "Use your HiAPI key for multimodal analysis, prompt rewriting and video creation. Available models depend on your key permissions; API usage is billed to your HiAPI account.",
     "hiapiGift": "New accounts automatically receive 200 HiAPI credits, with no redemption code. These provider credits do not replace PromptLens credits.",
     "kieGift": "New users receive 80 KIE trial credits after signing in and creating an API key, for testing in the KIE Playground.",
-    "hiapiAvailability": "Includes supported DeepSeek, Gemini, Seedance, Kling, Veo and Wan models. Image generation is pending output-review support.",
+    "hiapiAvailability": "Analysis supports DeepSeek V4.1 Flash. Video generation supports compatible Seedance, Kling, Veo and Wan models. Image generation is pending output-review support.",
     "hiapiRegister": "Register via our invite · Get 200 HiAPI credits",
     "placeholderHiapi": "Enter your HiAPI API key",
     "kieLink": "Kie.ai",
