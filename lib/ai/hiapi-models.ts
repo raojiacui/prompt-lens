@@ -12,6 +12,8 @@ const base = { provider: "hiapi" as const, enabled: true, billingModes: ["byok"]
  * Options list only what both HiAPI and this registry entry accept.
  */
 export const hiapiModels: ModelRegistryEntry[] = [
+  { ...base, id: "hiapi-gemini-4-neon", displayName: "Gemini 4 Neon", family: "Gemini", category: "analysis",
+    providerModelId: "gemini-4-neon", capabilities: ["text", "image"], speedLevel: 4, qualityLevel: 4, costLevel: 4 },
   { ...base, id: "hiapi-seedance-2-5", displayName: "Seedance 2.5", family: "Seedance", category: "video_generation", providerModelId: "seedance-2.5/text-to-video",
     // seedance-2.5/reference-to-video is not registered until it has passed a live run.
     capabilities: ["text", "image", "reference_image", "native_audio"], maxDuration: 15, durationOptions: range(4, 15),

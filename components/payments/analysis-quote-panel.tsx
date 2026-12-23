@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale } from "next-intl";
 import { X } from "lucide-react";
 import { type SceneInterval } from "@/lib/billing/pricing-v6";
-import { listModels } from "@/lib/ai/model-registry";
+import { getModelById } from "@/lib/ai/model-registry";
 import { isUserProvider, providerName, type UserProvider } from "@/lib/ai/providers";
 import { SceneVideoPreview } from "@/components/workflow/scene-video-preview";
 import { ShotDownloadButton } from "@/components/workflow/shot-download-button";
@@ -26,7 +26,7 @@ export function AnalysisQuotePanel({ source, onClose, onComplete, onPartial, onL
   const payer = source.payer ?? "platform";
   const model = "flash";
   const selectedModelId = source.modelId || "analysis-deepseek-v4-1-flash";
-  const modelName = listModels("analysis").find(item => item.id === selectedModelId)?.displayName || selectedModelId;
+  const modelName = getModelById(selectedModelId)?.displayName || selectedModelId;
   const [preparation, setPreparation] = useState<AnalysisPreparation | null>(null);
   const [downloading, setDownloading] = useState(false);
   const downloadController = useRef<AbortController | null>(null);

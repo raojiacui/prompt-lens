@@ -37,6 +37,7 @@ function retainedPreparationSource(task: typeof commercialTasks.$inferSelect | u
 
 export function quotedAnalysisModel(input: { payer: string; model: string; modelId?: string }) {
   if (input.modelId && /^analysis-gemini-3-[578]-flash$/.test(input.modelId)) throw new Error("ANALYSIS_MODEL_UNAVAILABLE");
+  if (input.payer === "platform" && input.modelId) assertHiapiAnalysisModel("kie", input.modelId);
   const platformFlashModel = input.modelId === "analysis-gemini-3-6-flash" ? input.modelId : "analysis-deepseek-v4-1-flash";
   const modelId = input.payer === "platform"
     ? input.model === "flash" ? platformFlashModel : "analysis-gemini-2-5-pro"
