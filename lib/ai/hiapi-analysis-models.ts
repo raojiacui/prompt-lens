@@ -1,9 +1,16 @@
 import { listModels } from "./model-registry";
 import { hiapiChatModel } from "./hiapi-client";
 
-/** Keep existing analysis request IDs, but show the model actually served by HiAPI. */
+// Offer only shared analysis models with a verified equivalent on HiAPI.
+const sharedModelIds = new Set(["analysis-deepseek-v4-1-flash"]);
+
 export function hiapiAnalysisModels() {
-  return listModels("analysis").filter(model => ["analysis-deepseek-v4-1-flash", "analysis-gemini-3-6-flash"].includes(model.id))
-    .map(model => ({ ...model, provider: "hiapi" as const, providerModelId: hiapiChatModel(model.providerModelId),
-      displayName: model.family === "Gemini" ? "Gemini 3.8 Flash" : model.displayName }));
+  return listModels("analysis").filter(model => model.enabled && sharedModelIds.has(model.id))
+    .map(model => ({ ...model, provider: "hiapi" as const, providerModelId: hiapiChatModel(model.providerModelId) }));
+}
+
+export function assertHiapiAnalysisModel(provider: string | undefined, providerModelId: string) {
+  if (provider === "hiapi" && !hiapiAnalysisModels().some(model => model.providerModelId === hiapiChatModel(providerModelId))) {
+    throw new Error("ANALYSIS_MODEL_UNAVAILABLE");
+  }
 }
