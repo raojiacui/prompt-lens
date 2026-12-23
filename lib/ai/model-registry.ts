@@ -38,6 +38,7 @@ export interface ModelRegistryEntry {
   qualityLevel: 1 | 2 | 3 | 4 | 5;
   costLevel: 1 | 2 | 3 | 4 | 5;
   experimental?: boolean;
+  billingModes?: Array<"byok" | "platform">;
 }
 
 export interface ModelRouteRequest {

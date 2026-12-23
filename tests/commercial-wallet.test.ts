@@ -1121,6 +1121,8 @@ describe("Commercial wallet transactions on isolated Postgres", () => {
     expect(quotedAnalysisModel({ payer: "platform", model: "flash", modelId: "analysis-gemini-2-5-pro" })).toBe("deepseek-v4-1-flash");
     expect(quotedAnalysisModel({ payer: "platform", model: "flash", modelId: "analysis-deepseek-v4-1-flash" })).toBe("deepseek-v4-1-flash");
     expect(quotedAnalysisModel({ payer: "byok", model: "flash", modelId: "analysis-deepseek-v4-1-flash" })).toBe("deepseek-v4-1-flash");
+    expect(quotedAnalysisModel({ payer: "byok", model: "flash", modelId: "hiapi-gemini-4-neon" })).toBe("gemini-4-neon");
+    expect(() => quotedAnalysisModel({ payer: "platform", model: "flash", modelId: "hiapi-gemini-4-neon" })).toThrow("ANALYSIS_MODEL_UNAVAILABLE");
     expect(() => quotedAnalysisModel({ payer: "byok", model: "flash", modelId: "analysis-gemini-3-5-flash" })).toThrow("ANALYSIS_MODEL_UNAVAILABLE");
     expect(() => quotedAnalysisModel({ payer: "byok", model: "flash", modelId: "nonexistent" })).toThrow();
     expect(() => quotedAnalysisModel({ payer: "platform", model: "pro" })).toThrow();

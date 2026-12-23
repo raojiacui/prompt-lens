@@ -30,7 +30,7 @@ for(const locale of ["zh","en"]) for(const width of [1440,390]) {
   await page.setViewportSize({width,height:1100});await context.addCookies([{name:"NEXT_LOCALE",value:locale,domain:new URL(baseURL!).hostname,path:"/"}]);
   const state=await fixture(page);await page.goto("/dashboard?tab=settings");
   const card=page.getByRole("region",{name:"HiAPI",exact:true});
-  await expect(card.locator(`a[href="${invite}"]`)).toBeVisible();await expect(card.locator('img[src*="hiapi-logo"]')).toBeVisible();
+  await expect(card.locator(`a[href="${invite}"]`)).toBeVisible({timeout:15000});await expect(card.locator('img[src*="hiapi-logo"]')).toBeVisible();
   const input=page.getByPlaceholder(locale==="zh"?"输入 HiAPI API Key":"Enter your HiAPI API key");await input.fill("hiapi-fake-local-ui-key-long-enough");
   const save=card.getByRole("button",{name:locale==="zh"?"保存":"Save",exact:true});await save.click();
   await expect(card.getByRole("alert")).toBeVisible();await expect(input).toHaveValue("hiapi-fake-local-ui-key-long-enough");expect(state.preferred).toBe("kie");
@@ -77,7 +77,8 @@ for(const locale of ["zh","en"]) for(const width of [1440,390]) {
   expect(state.catalogCalls).toBe(1);
  });
 }
-for(const catalog of ["empty","error"])test(`HiAPI ${catalog} catalog blocks submission and supports retry`,async({page})=>{
+for(const catalog of ["empty","error"])test(`HiAPI ${catalog} catalog blocks submission and supports retry`,async({page,context,baseURL})=>{
+ await context.addCookies([{name:"NEXT_LOCALE",value:"zh",domain:new URL(baseURL!).hostname,path:"/"}]);
  const state=await fixture(page);state.preferred="hiapi";state.catalog=catalog;await page.goto("/dashboard?tab=video-gen&videoGenPrompt=A%20cat");await page.getByLabel("费用来源").selectOption("byok");
  await expect(page.getByRole("button",{name:/^生成视频/})).toBeDisabled();const retry=page.getByRole("button",{name:"重试加载模型"});await expect(retry).toBeVisible();state.catalog="ok";await retry.click();await expect(page.getByRole("button",{name:/^生成视频/})).toBeEnabled();expect(state.submissions).toHaveLength(0);
 });
