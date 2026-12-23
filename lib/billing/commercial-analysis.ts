@@ -44,6 +44,7 @@ export function quotedAnalysisTier(input: { model: string; modelId?: string }): 
 
 export function quotedAnalysisModel(input: { payer: string; model: string; modelId?: string }) {
   if (input.modelId && /^analysis-gemini-3-[578]-flash$/.test(input.modelId)) throw new Error("ANALYSIS_MODEL_UNAVAILABLE");
+  if (input.payer === "platform" && input.modelId) assertHiapiAnalysisModel("kie", input.modelId);
   if (quotedAnalysisTier(input) === "astra") return "gpt-6.3-astra";
   const platformFlashModel = input.modelId === "analysis-gemini-3-6-flash" ? input.modelId : "analysis-deepseek-v4-1-flash";
   const modelId = input.payer === "platform"

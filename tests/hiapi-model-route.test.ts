@@ -36,3 +36,11 @@ it("rejects the Gemini substitute for new HiAPI analysis without blocking other 
  expect(() => assertHiapiAnalysisModel("hiapi", "deepseek-v4-1-flash")).not.toThrow();
  expect(() => assertHiapiAnalysisModel("kie", "gemini-3-6-flash-openai")).not.toThrow();
 });
+
+it("offers Neon only when the HiAPI key lists it and preserves the canonical model ID", async () => {
+ mocks.catalog.mockResolvedValue([{ id: "gemini-4-neon" }, { id: "gemini-4-neon@vertex" }]);
+ const body = await (await GET(request("analysis"))).json();
+ expect(body.models).toMatchObject([{ id: "hiapi-gemini-4-neon", providerModelId: "gemini-4-neon", displayName: "Gemini 4 Neon" }]);
+ expect(() => assertHiapiAnalysisModel("hiapi", "gemini-4-neon")).not.toThrow();
+ expect(() => assertHiapiAnalysisModel("kie", "gemini-4-neon")).toThrow("ANALYSIS_MODEL_UNAVAILABLE");
+});

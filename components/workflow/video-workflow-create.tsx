@@ -397,7 +397,13 @@ export function VideoWorkflowCreate({ onSendToGenerate, initialProjectId }: Prop
   function changeAnalysisPayer(payer: "platform" | "byok") {
     if (analysisQuoteLocked || analysisTaskId) return;
     setAnalysisPayer(payer);
-    setCommercialSource(source => source ? { ...source, payer } : null);
+    if (payer === "platform" && !analysisModels.some(model => model.id === analysisModelValue)) {
+      const defaultModelId = "analysis-deepseek-v4-1-flash";
+      setAnalysisModelValue(defaultModelId);
+      setCommercialSource(source => source ? { ...source, payer, modelId: defaultModelId } : null);
+    } else {
+      setCommercialSource(source => source ? { ...source, payer } : null);
+    }
   }
 
   useEffect(() => {
