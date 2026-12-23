@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { listModels } from "../../lib/ai/model-registry";
 const invite="https://hiapi.ai/invite/prompt-lens";
-async function fixture(page: Page) {
+async function fixture(page: Page, analysisCatalogReady?: Promise<void>) {
  const state={ preferred: "kie", keys: [{id:"kie",provider:"kie",isActive:true,apiKey:"kie-••••1234"}], rejectSave:true, catalog:"ok", submissions:[] as Record<string,unknown>[], catalogCalls:0 };
  await page.route("**/api/**",async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname;let body:unknown={};
@@ -16,6 +16,7 @@ async function fixture(page: Page) {
   else if(path==="/api/generation-history") body={history:[]};
   else if(path==="/api/models") {
    state.catalogCalls++;
+   if (url.searchParams.get("category") === "analysis") await analysisCatalogReady;
    if(state.catalog==="error") return route.fulfill({status:502,json:{code:"HIAPI_UPSTREAM_ERROR"}});
    body={provider:"hiapi",models:state.catalog==="empty"?[]:url.searchParams.get("category")==="analysis"?[{...listModels("analysis").find(m=>m.id==="analysis-deepseek-v4-1-flash")!,provider:"hiapi",providerModelId:"deepseek-v4.1-flash",displayName:"DeepSeek V4.1 Flash"}]:listModels("video_generation","hiapi")};
   } else if(path==="/api/generation-jobs"&&request.method()==="POST") {
@@ -52,10 +53,28 @@ for(const locale of ["zh","en"]) for(const width of [1440,390]) {
  });
  test(`HiAPI analysis lists shared models ${locale} ${width}`,async({page,context,baseURL})=>{
   await page.setViewportSize({width,height:1000});await context.addCookies([{name:"NEXT_LOCALE",value:locale,domain:new URL(baseURL!).hostname,path:"/"}]);
-  const state=await fixture(page);state.preferred="hiapi";await page.goto("/dashboard?tab=analyze");await page.getByLabel(locale==="zh"?"费用来源":"Payment source").first().selectOption("byok");
-  const model=page.getByLabel(locale==="zh"?"分析模型":"Analysis model");await expect(model.locator("option")).toHaveText(["DeepSeek V4.1 Flash"]);
+  const { promise: catalogReady, resolve: releaseCatalog } = Promise.withResolvers<void>();
+  const state = await fixture(page, catalogReady);
+  state.preferred = "hiapi";
+  await page.goto("/dashboard?tab=analyze");
+  const payer = page.getByLabel(locale === "zh" ? "费用来源" : "Payment source").first();
+  const model = page.getByLabel(locale === "zh" ? "分析模型" : "Analysis model");
+  try {
+    await expect(payer).toHaveValue("platform");
+    await expect.poll(() => state.catalogCalls).toBe(1);
+    await payer.selectOption("byok");
+    await expect(model).toBeDisabled();
+    await expect(model.locator("option")).toHaveText([locale === "zh" ? "正在加载可用模型…" : "Loading available models…"]);
+  } finally {
+    releaseCatalog();
+  }
+  await expect(model.locator("option")).toHaveText(["DeepSeek V4.1 Flash"]);
+  await expect(model).toBeEnabled();
+  await payer.selectOption("platform");
+  await expect(model.locator('option[value="analysis-deepseek-v4-1-flash"]')).toHaveCount(1);
+  await payer.selectOption("byok");
   await expect(model).toHaveValue("analysis-deepseek-v4-1-flash");
-  await page.getByLabel(locale==="zh"?"费用来源":"Payment source").first().selectOption("platform");await expect(model.locator('option[value="analysis-deepseek-v4-1-flash"]')).toHaveCount(1);
+  expect(state.catalogCalls).toBe(1);
  });
 }
 for(const catalog of ["empty","error"])test(`HiAPI ${catalog} catalog blocks submission and supports retry`,async({page})=>{
