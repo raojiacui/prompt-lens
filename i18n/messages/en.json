@@ -242,7 +242,7 @@
     "partnerDialogTitle": "Our partners",
     "partnerDialogDescription": "AI model services and sign-up benefits",
     "partnerVisitProvider": "Register with {provider}",
-    "partnerDismissHint": "Dismiss for today",
+    "partnerDismissHint": "Refreshing won’t show this again",
     "partnerContinue": "Close",
     "partnerKieDescription": "Video, image and music APIs, including Veo, Kling and Seedance video models. Pay as you go with no monthly fee, non-expiring credits and no charge for failed generation tasks.",
     "partnerKieBenefit": "New users can claim 80 KIE trial credits after signing in and creating an API key, to try models in the Playground.",

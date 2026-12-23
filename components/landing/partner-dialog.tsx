@@ -5,7 +5,6 @@ import Image from "next/image";
 import { ArrowUpRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { INFISTAR_REGISTRATION_URL, KIE_REGISTRATION_URL, HIAPI_REGISTRATION_URL } from "@/lib/ai/providers";
-import { isPartnerDialogDismissed, PARTNER_DIALOG_DISMISS_KEY, partnerDialogDay } from "@/lib/partner-dialog";
 
 const partners = [
   { name: "Infistar", logo: "/partners/infistar-logo.jpg", href: INFISTAR_REGISTRATION_URL },
@@ -13,38 +12,34 @@ const partners = [
   { name: "HiAPI", logo: "/partners/hiapi-logo.svg", href: HIAPI_REGISTRATION_URL },
 ] as const;
 
+let initialHomepageReloadHandled = false;
+
 export function PartnerDialog({ previewEveryVisit = false }: { previewEveryVisit?: boolean }) {
   const t = useTranslations("home");
   const settings = useTranslations("settings");
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const dismissedDay = useRef<string | null>(null);
+  const enteredOnReload = useRef<boolean | null>(null);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (previewEveryVisit) { setOpen(true); return; }
-    function checkDay() {
-      if (document.hidden) return;
-      let stored: string | null = null;
-      try { stored = localStorage.getItem(PARTNER_DIALOG_DISMISS_KEY); } catch { /* Browsing still works when storage is blocked. */ }
-      setOpen(!isPartnerDialogDismissed(dismissedDay.current) && !isPartnerDialogDismissed(stored));
+    if (enteredOnReload.current === null) {
+      const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+      // Navigation Timing describes the document load, even after a client-side return.
+      enteredOnReload.current = !initialHomepageReloadHandled
+        && navigation?.type === "reload"
+        && new URL(navigation.name).pathname === "/";
+      initialHomepageReloadHandled = true;
     }
-    function syncDismissal(event: StorageEvent) {
-      if (event.key === PARTNER_DIALOG_DISMISS_KEY && isPartnerDialogDismissed(event.newValue)) {
-        dismissedDay.current = event.newValue;
-        setOpen(false);
-      }
+    if (!enteredOnReload.current) setOpen(true);
+
+    function showOnHistoryReturn(event: PageTransitionEvent) {
+      if (event.persisted) setOpen(true);
     }
-    checkDay();
-    window.addEventListener("pageshow", checkDay);
-    document.addEventListener("visibilitychange", checkDay);
-    window.addEventListener("storage", syncDismissal);
-    return () => {
-      window.removeEventListener("pageshow", checkDay);
-      document.removeEventListener("visibilitychange", checkDay);
-      window.removeEventListener("storage", syncDismissal);
-    };
+    window.addEventListener("pageshow", showOnHistoryReturn);
+    return () => window.removeEventListener("pageshow", showOnHistoryReturn);
   }, [previewEveryVisit]);
 
   useEffect(() => {
@@ -61,10 +56,6 @@ export function PartnerDialog({ previewEveryVisit = false }: { previewEveryVisit
   }, [open]);
 
   function dismiss() {
-    if (previewEveryVisit) { setOpen(false); return; }
-    const day = partnerDialogDay();
-    dismissedDay.current = day;
-    try { localStorage.setItem(PARTNER_DIALOG_DISMISS_KEY, day); } catch { /* Keep the dismissal in memory for this visit. */ }
     setOpen(false);
   }
 

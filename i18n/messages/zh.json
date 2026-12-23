@@ -241,7 +241,7 @@
     "partnerDialogTitle": "合作伙伴",
     "partnerDialogDescription": "模型服务与注册福利",
     "partnerVisitProvider": "前往 {provider} 注册",
-    "partnerDismissHint": "今天关闭后不再提示",
+    "partnerDismissHint": "刷新页面不会再次提示",
     "partnerContinue": "关闭",
     "partnerKieDescription": "视频、图像与音乐创作 API，涵盖 Veo、Kling、Seedance 等视频模型。按量付费，无月费，积分不过期，生成任务失败不收费。",
     "partnerKieBenefit": "新用户登录并创建 API Key 后可领取 80 KIE 试用积分，在 Playground 体验模型。",
