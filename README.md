@@ -78,9 +78,19 @@ PromptLens V2 是一个 AI 视频创作工作流工具，将参考视频或图�
       <a href="https://kie.ai?ref=082d122f93c37c64ad05646afa7280bf">使用 PromptLens 专属链接注册 KIE →</a>
     </td>
   </tr>
+  <tr>
+    <td width="260" align="center">
+      <a href="https://hiapi.ai/invite/prompt-lens"><img src="public/partners/hiapi-logo.svg" alt="HiAPI 标志" width="52" align="middle" /> <strong>HiAPI</strong></a>
+    </td>
+    <td>
+      <a href="https://hiapi.ai/invite/prompt-lens"><strong>HiAPI</strong></a> 是一个多模型 API 平台。在 PromptLens 的「设置 → API Key 配置」中保存自己的 HiAPI Key，即可用于多模态分析、提示词改写和视频生成。可用模型以当前 Key 的权限为准，调用费用由 HiAPI 账户承担。<br />
+      <strong>新用户注册自动获赠 200 HiAPI 积分，无需兑换码，可用于 API 调用和 Playground。</strong><br />
+      <a href="https://hiapi.ai/invite/prompt-lens">使用 PromptLens 专属链接注册 HiAPI →</a>
+    </td>
+  </tr>
 </table>
 
-在「设置 → API Key 配置」中分别管理 Infistar 与 KIE 密钥；新任务自动使用首选供应商，已提交的任务保留原供应商。不同供应商提供的模型和参数范围会有差异，可用性以当前 Key 的权限为准。配置页也提供[模真真模型价格与验真入口](https://mozhenzhen.com/go/prompt-lens)。
+在「设置 → API Key 配置」中分别管理 Infistar、KIE 和 HiAPI 密钥。新任务自动使用首选供应商，已提交的任务保留原供应商。不同供应商提供的模型和参数范围会有差异，可用性以当前 Key 的权限为准。配置页也提供[模真真模型价格与验真入口](https://mozhenzhen.com/go/prompt-lens)。
 
 ## 技术栈
 
@@ -89,7 +99,7 @@ PromptLens V2 是一个 AI 视频创作工作流工具，将参考视频或图�
 - **数据与认证**：PostgreSQL、Drizzle ORM、better-auth
 - **媒体存储**：Cloudflare R2
 - **视频处理**：FFmpeg、ffprobe、PySceneDetect
-- **AI 分析与视频生成**：Kie.ai, infistar 等多模型聚合api厂商，模型选择较为自由
+- **AI 分析与视频生成**：Infistar、KIE、HiAPI 等多模型 API 平台
 - **测试**：Vitest、Playwright
 - **支付**：waffo pancake(我试了好多家，但是只有这个对个人开发者接入算比较友好了）
 
