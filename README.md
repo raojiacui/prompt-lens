@@ -79,11 +79,11 @@ PromptLens V2 是一个 AI 视频创作工作流工具，将参考视频或图�
     </td>
   </tr>
   <tr>
-    <td width="260" align="center">
+    <td width="260" align="left">
       <a href="https://hiapi.ai/invite/prompt-lens"><img src="public/partners/hiapi-logo.svg" alt="HiAPI 标志" width="52" align="middle" /> <strong>HiAPI</strong></a>
     </td>
     <td>
-      <a href="https://hiapi.ai/invite/prompt-lens"><strong>HiAPI</strong></a> 是一个多模型 API 平台。在 PromptLens 的「设置 → API Key 配置」中保存自己的 HiAPI Key，即可用于多模态分析、提示词改写和视频生成。可用模型以当前 Key 的权限为准，调用费用由 HiAPI 账户承担。<br />
+      <a href="https://hiapi.ai/invite/prompt-lens"><strong>HiAPI</strong></a> 是面向开发者与创作者的多模型 API 平台。通过统一接口提供图像、视频、音频和文本模型，涵盖 Seedance、Kling、FLUX 等。HiAPI 支持按量付费，提供浏览器 Playground，以及 MCP 和 Skills 接入。<br />
       <strong>新用户注册自动获赠 200 HiAPI 积分，无需兑换码，可用于 API 调用和 Playground。</strong><br />
       <a href="https://hiapi.ai/invite/prompt-lens">使用 PromptLens 专属链接注册 HiAPI →</a>
     </td>
